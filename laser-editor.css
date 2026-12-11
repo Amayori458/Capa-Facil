@@ -92,6 +92,7 @@
 .le-item{ cursor:move; }
 .le-item rect{ fill:transparent; }
 .le-margin{ fill:none; stroke:#14a89d; stroke-width:.35; stroke-dasharray:2 1.6; pointer-events:none; }
+.le-hinge{ stroke:#c2410c; stroke-width:.35; stroke-dasharray:1 1.4; pointer-events:none; }
 .le-center{ stroke:#14a89d; stroke-width:.18; opacity:.35; stroke-dasharray:1.5 1.5; pointer-events:none; }
 .le-snap{ stroke:#ff2d8f; stroke-width:.3; pointer-events:none; }
 .le-issue{ fill:none; stroke-width:.5; stroke-dasharray:1.6 1.2; pointer-events:none; }
@@ -107,6 +108,13 @@
 .le-picker-box{ width:min(760px,100%); max-height:100%; display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
 .le-picker-box header{ display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); }
 .le-picker-box header input{ flex:1; }
+.le-color{ display:flex; gap:8px; align-items:center; }
+.le-color select{ flex:1; min-width:0; }
+.le-swatch{ flex:none; width:30px; height:30px; border-radius:7px; border:1px solid var(--border); box-shadow:inset 0 0 0 1px rgba(255,255,255,.15); }
+.le-mock-box{ width:min(1200px,100%); }
+.le-mock-img{ overflow:auto; padding:12px; background:var(--bg); }
+.le-mock-img img{ display:block; width:100%; height:auto; border-radius:6px; }
+.le-mock-box > .le-hint{ padding:10px 14px; border-top:1px solid var(--border); }
 .le-chips{ display:flex; gap:6px; flex-wrap:wrap; padding:10px 14px; border-bottom:1px solid var(--border); }
 .le-chip{ border:1px solid var(--border); background:var(--surface); color:var(--ink); border-radius:99px; padding:4px 11px; font:inherit; font-size:12px; cursor:pointer; }
 .le-chip.on{ background:var(--accent-tint); border-color:var(--accent); color:var(--accent-strong); font-weight:600; }

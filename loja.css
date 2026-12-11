@@ -1,0 +1,28 @@
+/* Tema da loja para o Capa-Facil embutido (só vale com html.loja, que o modo loja liga). */
+html.loja{
+  --bg:#f5f4f1; --surface:#ffffff; --surface-2:#f5f4f1; --surface-3:#e6e6e6;
+  --border:#e6e6e6; --ink:#141414; --ink-muted:#6a6a6a;
+  --accent:#16706e; --accent-strong:#0f5553; --accent-tint:#e3f5f4; --teal:#43bbb9;
+  --danger:#be202f; --danger-bg:#fbe7e9; --danger-border:#f1c3c8;
+  --warning:#7a5a00; --warning-bg:#fff3cd; --success:#0f7a43; --success-bg:#e3f4e9;
+  --guide:#16706e; --magic-2:#16706e;
+  --shadow:0 1px 2px rgba(20,20,20,.05), 0 6px 18px rgba(20,20,20,.07);
+  --canvas-checker-a:#ffffff; --canvas-checker-b:#f0efec;
+  color-scheme:light;
+}
+html.loja body{ font-family:"Figtree", -apple-system, "Segoe UI", system-ui, sans-serif; }
+html.loja .num{ font-family:"Figtree", system-ui, sans-serif; }
+html.loja .editor-top{ background:var(--surface); border-bottom:1px solid var(--border); }
+html.loja .editor-top .brand-mark{ display:none; }
+html.loja .loja-logo{ height:34px; width:auto; display:block; margin-right:4px; }
+html.loja .select-wrap .loja-logo{ height:44px; margin:0 auto 22px; }
+html.loja .btn.primary{ background:var(--ink); border-color:var(--ink); color:#fff; }
+html.loja .btn.primary:hover:not(:disabled){ background:#2a2a2a; border-color:#2a2a2a; }
+html.loja .canvas-area.cliente-skin{ background:#f5f4f1; }
+html.loja .canvas-area.cliente-skin #stage{ border-radius:0; box-shadow:0 2px 14px rgba(0,0,0,.16), 0 0 0 1px rgba(0,0,0,.06); }
+html.loja .guided-progress .gp-dot.done{ background:var(--turquesa, #43bbb9); }
+html.loja .guided-progress .gp-dot.on{ background:var(--ink); }
+html.loja .loja-legenda{ position:absolute; left:50%; bottom:14px; transform:translateX(-50%); width:max-content; max-width:min(90%, 640px); text-align:center; font-size:12px; line-height:16px; color:var(--ink-muted); background:rgba(255,255,255,.9); padding:6px 14px; border-radius:14px; pointer-events:none; }
+/* gravação presa ao álbum: a medida é a da capa e não se mexe */
+body.loja-laser-fixo .le-field:has(#le-preset), body.loja-laser-fixo .le-field:has(#le-w), body.loja-laser-fixo .le-field:has(#le-h) { display: none; }
+body.loja-laser-fixo .le-nota-capa { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #fff7e6; border: 1px solid #f0d9a8; font-size: 12px; line-height: 16px; color: #5a4a1e; }
