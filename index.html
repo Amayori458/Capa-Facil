@@ -6,7 +6,7 @@
 <title>Montar a capa · Amor por Fotos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Roboto+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@400;500;600&family=Playfair+Display:wght@500;700&family=Cormorant+Garamond:wght@500;600&family=Bebas+Neue&family=Caveat:wght@500;600&family=Philosopher:wght@400;700&family=Poetsen+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Roboto+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@400;500;600&family=Playfair+Display:wght@500;700&family=Cormorant+Garamond:wght@500;600&family=Bebas+Neue&family=Jost:ital,wght@0,400;0,700;1,400;1,700&family=Caveat:wght@500;600&family=Kaushan+Script&family=Birthstone+Bounce:wght@400;500&family=Great+Vibes&family=Charm:wght@400;700&family=Philosopher:wght@400;700&family=Poetsen+One&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
 <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 <style>
   :root{
@@ -155,6 +155,11 @@
   .guided-shape-card.on{ border-color:var(--accent); background:var(--accent-tint); }
   .guided-shape-card canvas{ display:block; }
   .guided-shape-card span{ font-size:12px; font-weight:600; }
+  .guided-shape-card[hidden], .cap-shape-empty[hidden]{ display:none; }
+  .enfeite-swatch[data-busca][hidden], .enfeite-grid[hidden], .hint-label[hidden]{ display:none !important; }
+  .cap-shape-search{ display:flex; margin:0 0 8px; }
+  .cap-shape-search .produto-search{ width:100%; min-width:0; }
+  .cap-shape-empty{ font-size:12px; color:var(--ink-muted); padding:6px 2px; }
 
   /* ---------------- editor screen ---------------- */
   .editor-top{
@@ -1413,7 +1418,9 @@ async function lojaLaser(r){
   if (capa) document.body.classList.add('loja-laser-fixo');
   await window.LaserEditor.open({
     api: (url, opts) => apiFetch(url === '/api/laser' ? '/api/capa/laser' : url, opts),
-    user: currentUser, fonts: allFonts(), icons: SITE_ICONS, icon, toast: showToast, confirm: confirmModal,
+    // Courier New e Monotype Corsiva ficam fora do laser: ele baixa a fonte no servidor, e essas não podem ser baixadas.
+    user: currentUser, fonts: allFonts().filter(f => !deviceFontOf(f.v)), icons: SITE_ICONS, icon, toast: showToast, confirm: confirmModal,
+    textureBase: '/capa-facil/texturas-laser/',
     presets: capa ? [{ label: 'Capa do álbum ' + capa.label, w: capa.w, h: capa.h }] : ENC_FORMATS.map(f => ({ label: 'Capa ' + f.label, w: f.pw, h: f.ph })),
     state: estadoInicial, semIdent: true, semMaterial: true, exportLabel: 'Aprovar gravação e adicionar ao carrinho',
     onSave: (estado) => { clearTimeout(salvarTimer); salvarTimer = setTimeout(() => { salvar(estado).catch(() => {}); }, 1200); },
@@ -1821,9 +1828,46 @@ const FONTS = [
   {v:'"Playfair Display", serif', label:'Playfair Display (elegante)'},
   {v:'"Cormorant Garamond", serif', label:'Cormorant (romântica)'},
   {v:'"Bebas Neue", sans-serif', label:'Bebas Neue (impacto)'},
+  // Jost (10/12/2026): pedida no lugar da "LTC Twentieth Century" (fonte paga da Lanston, que o laboratório não tem
+  // no servidor). É a geométrica gratuita mais próxima, do Google Fonts — parecida, não igual.
+  {v:'"Jost", sans-serif', label:'Jost (geométrica, estilo Twentieth Century)'},
   {v:'"Caveat", cursive', label:'Caveat (manuscrita)'},
+  {v:'"Kaushan Script", cursive', label:'Kaushan Script (pincel)'},
+  {v:'"Birthstone Bounce", cursive', label:'Birthstone Bounce (cursiva)'},
+  // Great Vibes (30/11/2026): é a "GoodVibrations" cursiva do catálogo de fontes do laboratório. A Good Vibrations
+  // original (Rob Leuschke) é paga; a Great Vibes é a versão gratuita dela, do mesmo autor, no Google Fonts.
+  {v:'"Great Vibes", cursive', label:'Good Vibrations · Great Vibes (cursiva fina)'},
+  // Monotype Corsiva (11/12/2026): fonte paga da Monotype que vem com o Office; a licença não deixa hospedar o arquivo
+  // (mesmo caso da Courier New). Usa a instalada no aparelho; sem ela, mostra a Charm (Google Fonts), que é a mais parecida.
+  {v:'"Monotype Corsiva", "Charm", cursive', label:'Monotype Corsiva (cursiva clássica)'},
+  {v:'"Charm", "Monotype Corsiva", cursive', label:'Charm (cursiva clássica, parecida com a Monotype Corsiva)'},
+  // Courier New (23/11/2026): a licença não deixa hospedar o arquivo, então usa a que vem instalada no Windows,
+  // no Mac e no iPhone (o download da arte no laboratório sai nela). Sem ela no aparelho, mostra a Courier Prime.
+  {v:'"Courier New", "Courier Prime", monospace', label:'Courier New (máquina de escrever)'},
+  {v:'"Courier Prime", "Courier New", monospace', label:'Courier Prime (máquina de escrever, traço mais grosso)'},
   {v:'"Philosopher", sans-serif', label:'Philosopher (delicada)'},
 ];
+// A fonte instalada no aparelho não aparece em document.fonts; compara a largura com a de reserva.
+function systemFontInstalled(family){
+  try {
+    const c = document.createElement('canvas').getContext('2d'), t = 'mmmmmmmmmmlli1WQ';
+    return ['serif', 'sans-serif'].some(fb => { c.font = '40px ' + fb; const a = c.measureText(t).width; c.font = '40px "' + family + '", ' + fb; return c.measureText(t).width !== a; });
+  } catch (e) { return true; }
+}
+// Fontes que a licença não deixa hospedar: a opção usa a instalada no aparelho e, sem ela, a parecida (a segunda da pilha).
+const DEVICE_FONTS = [
+  { family:'Courier New', alt:'Courier Prime', where:'Em computador Windows ou Mac e no download do laboratório ela sai em Courier New.' },
+  { family:'Monotype Corsiva', alt:'Charm', where:'Em computador com o Office instalado e no download do laboratório ela sai em Monotype Corsiva.' },
+];
+function deviceFontOf(value){
+  const m = /^"([^"]+)"/.exec(String(value || ''));
+  return (m && DEVICE_FONTS.find(d => d.family === m[1])) || null;
+}
+function warnIfFontMissing(value){
+  const d = deviceFontOf(value);
+  if (d && !systemFontInstalled(d.family))
+    showToast('Este aparelho não tem a fonte ' + d.family + ': aqui ela aparece como ' + d.alt + ', que é parecida. ' + d.where);
+}
 
 const WORK = 4;              // px internos por mm (resolução de edição)
 const CSS_PX_PER_MM = 1.3;   // px de tela por mm no zoom 100%
@@ -1853,7 +1897,7 @@ let currentPedidoStatus = null;
 let vendedoraClientesCache = null;
 let selectedClienteId = null;
 
-const GUIDED_STEP_LABELS = ['Fotos', 'Estilo de dorso', 'Cor da lombada', 'Ícone do dorso', 'Texto', 'Revisão'];
+const GUIDED_STEP_LABELS = ['Fotos', 'Estilo de dorso', 'Cor da lombada', 'Ícones', 'Texto', 'Revisão'];
 
 const stage = document.getElementById('stage');
 const ctx = stage.getContext('2d');
@@ -2375,10 +2419,7 @@ function renderGuidedStepDorso(){
   const capVal = clamp(Math.round(spineEmblemCapH(g, background.spineBand)), capMin, capMax);
   const capPos = background.spineBand.capPosition || 'top';
   const body = '<p class="hint">Escolha o formato do emblema que fica no dorso.</p>' +
-    '<div class="guided-shape-grid">' +
-    SPINE_CAP_SHAPES.map(s => '<button type="button" class="guided-shape-card' + (background.spineBand.capShape === s.id ? ' on' : '') + '" data-cap-shape="' + s.id + '">' +
-      '<img src="' + capShapeThumbDataUrl(s.id) + '" width="88" height="56" alt=""><span>' + escapeHtml(s.label) + '</span></button>').join('') +
-    '</div>' +
+    capShapeGridHtml('', background.spineBand.capShape) +
     '<div class="divider-tiny"></div>' +
     '<div class="prop-row"><div><label>Altura do emblema (' + capVal + 'mm)</label><input type="range" id="guided-emblem-height" min="' + capMin + '" max="' + capMax + '" value="' + capVal + '"></div>' +
     '<div><label>Posição</label><select id="guided-emblem-position">' +
@@ -2392,6 +2433,7 @@ function wireGuidedStepDorso(){
   document.querySelectorAll('[data-cap-shape]').forEach(btn => {
     btn.addEventListener('click', () => { background.spineBand.capShape = btn.getAttribute('data-cap-shape'); afterMutate(); });
   });
+  wireCapShapeSearch();
   const heightInput = document.getElementById('guided-emblem-height');
   heightInput.addEventListener('input', e => { background.spineBand.capHeightMm = +e.target.value; render(); });
   heightInput.addEventListener('change', () => afterMutate());
@@ -2418,37 +2460,119 @@ function wireGuidedStepCor(){
   }, () => { background.spineBand._colorTouched = true; background.spineBand._bandColorTouched = true; afterMutate(); });
 }
 
+// Passo "Ícones": o emblema do dorso (um só) e quantos ícones livres o cliente quiser (capa, dorso ou contracapa).
+// Um seletor só, com o destino do toque — evita carregar a biblioteca inteira duas vezes na tela.
+let guidedIconTarget = 'spine';
 function renderGuidedStepIcone(){
-  if (!guidedWantsSpineIcon) guidedWantsSpineIcon = !!layers.find(l => l.spine && l.name === 'Ícone do dorso');
+  const spineIcon = () => layers.find(l => l.spine && (l.type === 'icon' || l.type === 'shape') && l.name === 'Ícone do dorso');
+  if (!guidedWantsSpineIcon) guidedWantsSpineIcon = !!spineIcon();
+  if (!guidedWantsSpineIcon) guidedIconTarget = 'free';
   let body = '<label class="checkline"><input type="checkbox" id="guided-icon-toggle"' + (guidedWantsSpineIcon ? ' checked' : '') + '> Quero um ícone no dorso</label>';
-  if (guidedWantsSpineIcon) {
-    const iconLayer = layers.find(l => l.spine && (l.type === 'icon' || l.type === 'shape') && l.name === 'Ícone do dorso');
-    body += '<p class="hint">Escolha um ícone da nossa biblioteca — ele vem em preto, mas você pode trocar a cor.</p>';
-    if (iconLayer) {
-      body += '<div class="prop-row"><div><label>Cor do ícone</label>' + colorSwatchHtml('guided-icon-color', (iconLayer.tintColor || iconLayer.color || '#000000')) + '</div></div>';
-    }
-    const groups = new Map();
-    SITE_ICONS.forEach(a => { const cat = a.categoria || 'Outros'; if (!groups.has(cat)) groups.set(cat, []); groups.get(cat).push(a); });
-    body += '<div id="guided-icon-picker">';
-    Array.from(groups.keys()).sort((a,b) => a.localeCompare(b,'pt-BR')).forEach(cat => {
-      body += '<p class="hint-label" style="margin:8px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;font-size:10.5px">' + escapeHtml(cat) + '</p>';
-      body += '<div class="enfeite-grid">' + groups.get(cat).map(a =>
-        '<button class="enfeite-swatch" data-icon-url="' + a.url + '" title="' + escapeHtml(a.nome) + '"><img src="' + a.url + '" alt="" loading="lazy" decoding="async"></button>').join('') + '</div>';
-    });
-    body += '</div>';
+  const iconLayer = spineIcon();
+  if (guidedWantsSpineIcon && iconLayer) {
+    body += '<div class="prop-row"><div><label>Cor do ícone do dorso</label>' + colorSwatchHtml('guided-icon-color', (iconLayer.tintColor || iconLayer.color || '#000000')) + '</div></div>';
   }
+  const extras = layers.filter(l => l.guidedRole === 'extraIcon');
+  extras.forEach(l => {
+    body += '<div class="guided-extra-icon" data-extra-id="' + l.id + '" style="display:flex;flex-direction:column;gap:8px;border:1px solid ' + (selectedId === l.id ? 'var(--accent)' : 'var(--border)') + ';border-radius:10px;padding:10px">' +
+      '<div style="display:flex;align-items:center;gap:10px"><img src="' + l.src + '" alt="" style="width:34px;height:34px;object-fit:contain;background:#fff;border:1px solid var(--border);border-radius:6px;padding:3px">' +
+      '<strong style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px">' + escapeHtml(l.name || 'Ícone') + '</strong>' +
+      '<button type="button" class="btn ghost small" data-extra-select="' + l.id + '">Mover</button>' +
+      '<button type="button" class="btn ghost small danger" data-extra-remove="' + l.id + '" aria-label="Remover ícone">' + icon('trash') + '</button></div>' +
+      '<div class="prop-row"><div><label>Cor</label>' + colorSwatchHtml('guided-extra-color-' + l.id, l.tintColor || '#000000') + '</div>' +
+      '<div><label>Tamanho (mm)</label><input type="number" min="4" max="120" step="1" value="' + Math.round(Math.max(l.w, l.h)) + '" data-extra-size="' + l.id + '"></div></div></div>';
+  });
+  body += '<div class="divider-tiny"></div>';
+  if (guidedWantsSpineIcon) {
+    body += '<p class="hint-label" style="margin:0 0 6px;font-weight:600">Ao tocar num ícone, ele vai para:</p>' +
+      '<div style="display:flex;gap:6px">' +
+      '<button type="button" class="btn small ' + (guidedIconTarget === 'spine' ? 'primary' : 'ghost') + '" style="flex:1" data-icon-target="spine">Emblema do dorso</button>' +
+      '<button type="button" class="btn small ' + (guidedIconTarget === 'free' ? 'primary' : 'ghost') + '" style="flex:1" data-icon-target="free">Mais um ícone</button></div>';
+  } else {
+    body += '<p class="hint-label" style="margin:0 0 6px;font-weight:600">Mais ícones</p>';
+  }
+  body += '<p class="hint">' + (guidedIconTarget === 'spine'
+    ? 'Escolha o ícone do emblema do dorso — ele vem em preto, mas você pode trocar a cor.'
+    : 'Toque num ícone pra adicioná-lo à capa. Pode adicionar quantos quiser e arrastar cada um na tela pro lugar que preferir (capa, dorso ou contracapa).') + '</p>';
+  const groups = new Map();
+  SITE_ICONS.forEach(a => { const cat = a.categoria || 'Outros'; if (!groups.has(cat)) groups.set(cat, []); groups.get(cat).push(a); });
+  body += iconSearchHtml('guided-icon-picker') + '<div id="guided-icon-picker">';
+  Array.from(groups.keys()).sort((a,b) => a.localeCompare(b,'pt-BR')).forEach(cat => {
+    body += '<p class="hint-label" style="margin:8px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;font-size:10.5px">' + escapeHtml(cat) + '</p>';
+    body += '<div class="enfeite-grid">' + groups.get(cat).map(a =>
+      '<button class="enfeite-swatch" data-icon-url="' + a.url + '" data-nome="' + escapeHtml(a.nome) + '"' + iconBuscaAttr(a) + ' title="' + escapeHtml(a.nome) + '"><img src="' + a.url + '" alt="" loading="lazy" decoding="async"></button>').join('') + '</div>';
+  });
+  body += ICON_SEARCH_EMPTY + '</div>';
   return { body, nextDisabled: false };
+}
+// Ícone livre do assistente: nasce no meio da capa (escalonado pra não empilhar) e é arrastado na tela.
+function addGuidedExtraIcon(url, label){
+  const img = new Image();
+  img.onload = () => {
+    const g = gabarito, fs = frontSafeRect(g);
+    const n = layers.filter(l => l.guidedRole === 'extraIcon').length;
+    const size = clamp(g.h * 0.18, 10, 34);
+    const w = img.naturalWidth >= img.naturalHeight ? size : size * (img.naturalWidth / img.naturalHeight);
+    const h = img.naturalWidth >= img.naturalHeight ? size * (img.naturalHeight / img.naturalWidth) : size;
+    const step = size * 1.25, slot = (n % 3) - 1;
+    const layer = {
+      id: uid('ico'), type:'icon', guidedRole:'extraIcon', name: label || 'Ícone',
+      x: clamp(fs.x + fs.w/2 - w/2 + slot * step, fs.x, fs.x + fs.w - w), y: clamp(fs.y + fs.h/2 - h/2 + Math.floor(n / 3) * step, fs.y, fs.y + fs.h - h), w, h,
+      src: url, natW: img.naturalWidth, natH: img.naturalHeight,
+      opacity:1, rotation:0, tintColor:null, visible:true, locked:false, shadow: Object.assign({}, ICON_SHADOW_DEFAULT),
+    };
+    layer._img = loadImageSync(url);
+    layers.push(layer);
+    selectedId = layer.id;
+    afterMutate();
+  };
+  img.onerror = () => showToast('Não foi possível carregar esse ícone.');
+  img.src = url;
 }
 function wireGuidedStepIcone(){
   const toggle = document.getElementById('guided-icon-toggle');
   toggle.addEventListener('change', e => {
     guidedWantsSpineIcon = e.target.checked;
+    guidedIconTarget = e.target.checked ? 'spine' : 'free';
     if (!e.target.checked) layers = layers.filter(l => !(l.spine && l.name === 'Ícone do dorso'));
     afterMutate();
   });
-  document.querySelectorAll('[data-icon-url]').forEach(btn => {
-    btn.addEventListener('click', () => addSpineSiteIconLayer(btn.getAttribute('data-icon-url')));
+  document.querySelectorAll('[data-icon-target]').forEach(btn => {
+    btn.addEventListener('click', () => { guidedIconTarget = btn.getAttribute('data-icon-target'); renderGuidedPanel(); });
   });
+  document.querySelectorAll('[data-icon-url]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const url = btn.getAttribute('data-icon-url');
+      if (!url) return;
+      if (guidedIconTarget === 'spine' && guidedWantsSpineIcon) addSpineSiteIconLayer(url);
+      else addGuidedExtraIcon(url, btn.getAttribute('data-nome'));
+    });
+  });
+  document.querySelectorAll('[data-extra-select]').forEach(btn => {
+    btn.addEventListener('click', () => { selectedId = btn.getAttribute('data-extra-select'); mode = 'select'; renderGuidedPanel(); render(); });
+  });
+  document.querySelectorAll('[data-extra-remove]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-extra-remove');
+      layers = layers.filter(l => l.id !== id);
+      if (selectedId === id) selectedId = null;
+      afterMutate();
+    });
+  });
+  document.querySelectorAll('[data-extra-size]').forEach(input => {
+    input.addEventListener('change', () => {
+      const l = layers.find(x => x.id === input.getAttribute('data-extra-size'));
+      if (!l) return;
+      const target = clamp(+input.value || 10, 4, 120), cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+      const k = target / Math.max(l.w, l.h);
+      l.w *= k; l.h *= k; l.x = cx - l.w / 2; l.y = cy - l.h / 2;
+      afterMutate();
+    });
+  });
+  layers.filter(l => l.guidedRole === 'extraIcon').forEach(l => {
+    wireColorSwatch('guided-extra-color-' + l.id, hex => { l.tintColor = hex; render(); }, () => afterMutate());
+  });
+  wireIconSearch();
   wireColorSwatch('guided-icon-color', hex => {
     const iconLayer = layers.find(l => l.spine && (l.type === 'icon' || l.type === 'shape') && l.name === 'Ícone do dorso');
     if (!iconLayer) return;
@@ -2546,6 +2670,9 @@ function renderGuidedPanel(){
   if (!guidedMode) return;
   ensureSuggestedSpineColor();
   const panel = document.getElementById('guided-panel');
+  const oldBody = panel.querySelector('.guided-step-body');
+  const keepScroll = oldBody && panel.dataset.step === String(guidedStep) ? oldBody.scrollTop : 0;
+  panel.dataset.step = String(guidedStep);
   const r = GUIDED_STEP_RENDERERS[guidedStep]() || {};
   const isLast = guidedStep === GUIDED_STEP_LABELS.length - 1;
   const dots = GUIDED_STEP_LABELS.map((lbl, i) => '<span class="gp-dot ' + (i < guidedStep ? 'done' : i === guidedStep ? 'on' : '') + '"></span>').join('');
@@ -2557,6 +2684,8 @@ function renderGuidedPanel(){
   if (!isLast) html += '<button class="btn primary" id="guided-next"' + (r.nextDisabled ? ' disabled' : '') + '>Continuar</button>';
   html += '</div>';
   panel.innerHTML = html;
+  const newBody = panel.querySelector('.guided-step-body');
+  if (newBody && keepScroll) newBody.scrollTop = keepScroll;
   const back = document.getElementById('guided-back');
   if (back) back.addEventListener('click', () => { mode = 'select'; guidedStep = clamp(guidedStep - 1, 0, GUIDED_STEP_LABELS.length - 1); renderGuidedPanel(); autosave(); });
   const next = document.getElementById('guided-next');
@@ -2758,7 +2887,23 @@ function spineEmblemCapHeightMm(g, band){
   const dobra = band && band.capPosition === 'bottom' ? foldBase(g) : foldTopo(g);
   return dobra + clamp((g.h - foldTopo(g) - foldBase(g)) * 0.18, 16, 45);
 }
-function spineEmblemCapH(g, band){ return band.capHeightMm || spineEmblemCapHeightMm(g, band); }
+// "Arco com ombros" (lombada padrão da cliente): na referência a parte clara ocupa 26% da altura que
+// aparece do dorso — bem mais alta que o emblema comum. Vale enquanto a pessoa não mexer na altura.
+function spineEmblemCapH(g, band){
+  if (band.capHeightMm) return band.capHeightMm;
+  if (band.capShape === 'arcoombros') { const top = band.capPosition === 'bottom' ? g.fold[2] : g.fold[0]; return top + (g.h - g.fold[0] - g.fold[2]) * 0.26; }
+  return spineEmblemCapHeightMm(g, band);
+}
+// centro do ícone do dorso: no meio da parte do emblema que aparece (fora da dobra). No "Arco com ombros",
+// entre a dobra e o começo do arco.
+function spineCapIconCenterY(g, band){
+  const capH = spineEmblemCapH(g, band), bottom = band.capPosition === 'bottom';
+  const dobra = bottom ? foldBase(g) : foldTopo(g);
+  let cy;
+  if (band.capShape === 'arcoombros') { const rise = Math.min(g.spine * 0.25, capH * 0.5); cy = (dobra + capH - rise) / 2; }
+  else cy = dobra + Math.max(capH - dobra, 8) / 2;
+  return bottom ? g.h - cy : cy;
+}
 const SPINE_CAP_SHAPES = [
   { id:'arredondado', label:'Arredondado' },
   { id:'reto', label:'Reto' },
@@ -2771,7 +2916,90 @@ const SPINE_CAP_SHAPES = [
   { id:'inclinado', label:'Inclinado' },
   { id:'diagonal', label:'Diagonal' },
   { id:'ondatripla', label:'Onda tripla' },
+  // formatos em que a faixa SOBE no meio (a ponta de cima é côncava) e outros recortes — pedido de 16/11/2026
+  { id:'arcoombros', label:'Arco com ombros' },
+  { id:'cupula', label:'Topo arredondado' },
+  { id:'arcoinvertido', label:'Arco invertido' },
+  { id:'bandeirola', label:'Bandeirola' },
+  { id:'festonado', label:'Festonado' },
+  { id:'chanfrado', label:'Chanfrado' },
+  { id:'gota', label:'Gota' },
 ];
+// Busca nos formatos de emblema (18/11/2026): procura pelo nome e por palavras parecidas, sem acento.
+const SPINE_CAP_TAGS = {
+  arredondado:'redondo curva meia lua', reto:'quadrado liso plano simples sem recorte', oval:'elipse redondo curva',
+  onda:'ondulado curva', pico:'ponta triangulo bico v', fenda:'corte entalhe recorte duas pontas v', arcoduplo:'dois arcos curva',
+  escalonado:'degrau escada', inclinado:'torto diagonal', diagonal:'inclinado torto', ondatripla:'ondas ondulado tres',
+  arcoombros:'padrao arco sobe meio concavo ombro curva', cupula:'redondo arco curva cantos', arcoinvertido:'concavo sobe meio arco curva',
+  bandeirola:'bandeira fita flamula v sobe meio', festonado:'renda meia lua ondas recortado', chanfrado:'canto cortado octogono diagonal',
+  gota:'lagrima ponta bico curva',
+};
+let capShapeQuery = '';   // fica guardada enquanto o painel redesenha
+function capShapeMatches(s, q){
+  q = normalizeSearch(q);
+  if (!q) return true;
+  const words = normalizeSearch(s.label + ' ' + s.id + ' ' + (SPINE_CAP_TAGS[s.id] || '')).split(/\s+/);
+  return q.split(/\s+/).every(w => words.some(h => h.startsWith(w)));   // começo de palavra: "onda" não acha "arredondado"
+}
+function capShapeGridHtml(gridId, current){
+  return '<div class="cap-shape-search"><input type="search" class="produto-search" data-cap-search placeholder="Buscar formato… (ex.: arco, onda, ponta)" aria-label="Buscar formato do emblema" value="' + escapeHtml(capShapeQuery) + '"></div>' +
+    '<div class="guided-shape-grid"' + (gridId ? ' id="' + gridId + '"' : '') + '>' +
+    SPINE_CAP_SHAPES.map(s => '<button type="button" class="guided-shape-card' + (current === s.id ? ' on' : '') + '" data-cap-shape="' + s.id + '"' + (capShapeMatches(s, capShapeQuery) ? '' : ' hidden') + '>' +
+      '<img src="' + capShapeThumbDataUrl(s.id) + '" width="88" height="56" alt=""><span>' + escapeHtml(s.label) + '</span></button>').join('') +
+    '</div><div class="cap-shape-empty"' + (SPINE_CAP_SHAPES.some(s => capShapeMatches(s, capShapeQuery)) ? ' hidden' : '') + '>Nenhum formato com esse nome. Tente arco, onda, ponta ou reto.</div>';
+}
+// Busca de ícones (18/11/2026): o mesmo campo no passo a passo, em Enfeites → Dorso e em Ícones do site.
+// Procura no nome, no grupo e nas palavras-chave do ícone (coluna "palavras", preenchida pelo admin).
+// Começo de palavra, sem acento, e tanto faz singular ou plural ("coração" acha "Corações").
+const iconSearchQuery = {};
+function searchStem(w){ return w.replace(/(oes|aes)$/, 'ao').replace(/(es|s)$/, ''); }
+function searchWordMatch(w, hayWords){ const sw = searchStem(w); return hayWords.some(h => h.startsWith(w) || searchStem(h).startsWith(sw)); }
+function iconBuscaAttr(a){ return ' data-busca="' + escapeHtml(normalizeSearch([a.nome, a.categoria || 'Outros', a.palavras || ''].join(' '))) + '"'; }
+function iconSearchHtml(key){
+  return '<div class="cap-shape-search"><input type="search" class="produto-search" data-icon-search="' + key + '" placeholder="Buscar ícone… (ex.: anjo, avião, coroa)" aria-label="Buscar ícone" value="' + escapeHtml(iconSearchQuery[key] || '') + '"></div>';
+}
+function filterIconPicker(box, q){
+  const words = normalizeSearch(q).split(/[\s,]+/).filter(Boolean);
+  let any = false;
+  box.querySelectorAll('.enfeite-grid').forEach(grid => {
+    let n = 0;
+    grid.querySelectorAll('[data-busca]').forEach(btn => {
+      const hay = btn.getAttribute('data-busca').split(/\s+/);
+      const ok = words.every(w => searchWordMatch(w, hay));
+      btn.hidden = !ok; if (ok) n++;
+    });
+    grid.hidden = !n;
+    const label = grid.previousElementSibling;
+    if (label && (label.classList.contains('hint-label') || label.tagName === 'H3')) label.hidden = !n;
+    any = any || n > 0;
+  });
+  const empty = box.querySelector('.icon-search-empty'); if (empty) empty.hidden = any;
+}
+function wireIconSearch(){
+  document.querySelectorAll('[data-icon-search]').forEach(input => {
+    const key = input.getAttribute('data-icon-search'), box = document.getElementById(key);
+    if (!box || input.dataset.wired) return;
+    input.dataset.wired = '1';
+    const run = () => { iconSearchQuery[key] = input.value; filterIconPicker(box, input.value); };
+    input.addEventListener('input', run);
+    if (input.value) run();
+  });
+}
+const ICON_SEARCH_EMPTY = '<div class="icon-search-empty cap-shape-empty" hidden>Nenhum ícone encontrado. Tente outra palavra, como coração, flor, anjo ou avião.</div>';
+function wireCapShapeSearch(){
+  document.querySelectorAll('[data-cap-search]').forEach(input => {
+    const wrap = input.closest('.cap-shape-search'), grid = wrap.nextElementSibling, empty = grid.nextElementSibling;
+    input.addEventListener('input', () => {
+      capShapeQuery = input.value;
+      let any = false;
+      grid.querySelectorAll('[data-cap-shape]').forEach(btn => {
+        const ok = capShapeMatches(SPINE_CAP_SHAPES.find(s => s.id === btn.getAttribute('data-cap-shape')), capShapeQuery);
+        btn.hidden = !ok; any = any || ok;
+      });
+      empty.hidden = any;
+    });
+  });
+}
 function spineCapPath(c, shapeId, x, y, w, h){
   if (shapeId === 'arredondado') {
     const bulge = clamp(Math.min(h * 0.92, w * 0.5), 0, h);
@@ -2902,6 +3130,94 @@ function spineCapPath(c, shapeId, x, y, w, h){
     c.closePath();
     return;
   }
+  // Côncavos: a faixa sobe no meio. A profundidade fica em ~22% da ponta pra o ícone do dorso
+  // (centrado na metade de cima, até 60% da altura) continuar fora da faixa.
+  if (shapeId === 'arcoombros') {
+    // Lombada padrão da cliente (medida na foto de referência, 16/11/2026): a faixa tem um ombro reto de
+    // 12% da largura de cada lado e, entre eles, um arco de círculo que sobe 25% da largura.
+    const half = w * 0.38, s = clamp(Math.min(w * 0.25, h * 0.5), 0.01, h);
+    const r = (half * half + s * s) / (2 * s), cx = x + w / 2, cy = y + h - s + r;
+    const a = Math.atan2((y + h) - cy, half);   // ângulo do ponto direito do arco (negativo: acima do centro)
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, y + h);
+    c.lineTo(cx + half, y + h);
+    c.arc(cx, cy, r, a, Math.PI - a, true);   // da direita pra esquerda, passando pelo topo
+    c.lineTo(x, y + h);
+    c.closePath();
+    return;
+  }
+  if (shapeId === 'cupula') {   // faixa de topo arredondado: cantos de cima da faixa em curva, topo quase reto
+    const d = clamp(Math.min(h * 0.22, w * 0.45), 0, h);
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, y + h);
+    c.bezierCurveTo(x + w, y + h - d, x + w * 0.82, y + h - d, x + w / 2, y + h - d);
+    c.bezierCurveTo(x + w * 0.18, y + h - d, x, y + h - d, x, y + h);
+    c.closePath();
+    return;
+  }
+  if (shapeId === 'arcoinvertido') {   // um arco só, subindo até o meio
+    const d = clamp(Math.min(h * 0.22, w * 0.5), 0, h);
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, y + h);
+    c.quadraticCurveTo(x + w / 2, y + h - 2 * d, x, y + h);
+    c.closePath();
+    return;
+  }
+  if (shapeId === 'bandeirola') {   // ponta de fita: V pra cima
+    const n = clamp(Math.min(h * 0.22, w * 0.45), 0, h);
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, y + h);
+    c.lineTo(x + w / 2, y + h - n);
+    c.lineTo(x, y + h);
+    c.closePath();
+    return;
+  }
+  if (shapeId === 'festonado') {   // três meias-luas pra baixo (renda)
+    const amp = clamp(Math.min(h * 0.3, w * 0.16), 0, h);
+    const baseY = y + h - amp;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, baseY);
+    for (let i = 3; i > 0; i--) {
+      const x1 = x + w * (i / 3), x0 = x + w * ((i - 1) / 3);
+      c.bezierCurveTo(x1, baseY + amp * 1.33, x0, baseY + amp * 1.33, x0, baseY);
+    }
+    c.closePath();
+    return;
+  }
+  if (shapeId === 'chanfrado') {   // cantos de baixo cortados em diagonal
+    const b = clamp(Math.min(h * 0.45, w * 0.32), 0, h);
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, y + h - b);
+    c.lineTo(x + w - b, y + h);
+    c.lineTo(x + b, y + h);
+    c.lineTo(x, y + h - b);
+    c.closePath();
+    return;
+  }
+  if (shapeId === 'gota') {   // lados curvos fechando numa ponta embaixo
+    const peak = clamp(Math.min(h * 0.75, w * 0.6), 0, h);
+    const top = y + h - peak;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, top);
+    c.bezierCurveTo(x + w, top + peak * 0.55, x + w * 0.62, top + peak * 0.7, x + w / 2, y + h);
+    c.bezierCurveTo(x + w * 0.38, top + peak * 0.7, x, top + peak * 0.55, x, top);
+    c.closePath();
+    return;
+  }
   const r = clamp(Math.min(w,h) * 0.28, 0, Math.min(w,h)/2);
   roundedRectPath(c, x, y, w, h, { tl:0, tr:0, br:r, bl:r });
 }
@@ -2918,6 +3234,122 @@ function drawMainBackground(c, w, h){
     c.fillStyle = background.color1;
   }
   c.fillRect(0,0,w,h);
+}
+// Dobra esfumaçada (01/12/2026, pedido do Matheus): fora da área de montagem — a dobra de fora (g.fold),
+// que é enrolada pra dentro — o fundo da arte é sempre a foto em destaque desfocada, no lugar da cor
+// chapada. É FUNDO: a foto (ou qualquer camada) que chega até a dobra continua por cima, nítida; o
+// esfumaçado aparece onde antes sobrava a cor de fundo. A faixa do dorso continua passando por cima.
+// Cada metade da arte usa a foto dela (capa / contracapa); a metade sem foto pega a da capa. Sem foto
+// nenhuma (capa só de cor) fica a cor de fundo, como sempre. A área de montagem não muda em nada.
+const FOLD_BLUR_MIN_AREA = 0.15;        // foto sem papel de capa/contracapa só conta se cobrir 15% da metade (logo pequeno não vira fundo)
+const foldBlurThumbs = new WeakMap();   // img -> cópia pequena da foto (pra não reduzir a foto grande a cada quadro)
+const foldBlurTiles = new WeakMap();    // img -> { front|back: { key, canvas } } (só o último, arrastar a foto refaz)
+function foldBlurRegions(g){
+  if (g.single) return [{ id:'front', x:0, y:0, w:g.w, h:g.h }];
+  return [{ id:'back', x:0, y:0, w:g.w/2, h:g.h }, { id:'front', x:g.w/2, y:0, w:g.w/2, h:g.h }];
+}
+function foldBlurPhotos(g){
+  const photos = layers.filter(l => l.type === 'image' && l.visible !== false && l._img && l._img.complete && l._img.naturalWidth);
+  if (!photos.length) return [];
+  const regions = foldBlurRegions(g);
+  const picks = regions.map(r => {
+    const byRole = photos.find(l => l.role === r.id) || (g.single ? photos.find(l => l.role === 'back') : null);
+    if (byRole) return byRole;
+    let best = null, bestArea = r.w * r.h * FOLD_BLUR_MIN_AREA;
+    photos.forEach(l => {
+      const ow = Math.min(l.x + l.w, r.x + r.w) - Math.max(l.x, r.x), oh = Math.min(l.y + l.h, r.y + r.h) - Math.max(l.y, r.y);
+      if (ow > 0 && oh > 0 && ow * oh >= bestArea) { best = l; bestArea = ow * oh; }
+    });
+    return best;
+  });
+  const featured = picks[picks.length - 1] || picks.find(Boolean) || null;   // a foto da capa manda
+  return regions.map((r, i) => ({ region: r, layer: picks[i] || featured, own: !!picks[i] })).filter(p => p.layer);
+}
+function foldBlurThumb(img){
+  let t = foldBlurThumbs.get(img);
+  if (t) return t;
+  const s = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
+  t = document.createElement('canvas');
+  t.width = Math.max(1, Math.round(img.naturalWidth * s)); t.height = Math.max(1, Math.round(img.naturalHeight * s));
+  const tc = t.getContext('2d'); tc.imageSmoothingQuality = 'high';
+  tc.drawImage(img, 0, 0, t.width, t.height);
+  foldBlurThumbs.set(img, t);
+  return t;
+}
+// Ladrilho pequeno e já desfocado que cobre a metade inteira; drawFoldBlur estica e recorta só a dobra.
+// Por baixo vai a foto inteira preenchendo a metade; por cima, a foto no MESMO enquadramento que ela tem
+// na arte (zoom/posição), pra cor da dobra continuar a da borda que aparece no álbum.
+function foldBlurTile(layer, region, own){
+  const img = layer._img, LONG = 96;
+  const aw = region.w >= region.h ? LONG : Math.max(8, Math.round(LONG * region.w / region.h));
+  const ah = region.w >= region.h ? Math.max(8, Math.round(LONG * region.h / region.w)) : LONG;
+  const rot = normalizeImgRotation(layer.imgRotation), filt = imageFilterCss(layer);
+  const key = [aw, ah, rot, layer.flipH ? 1 : 0, layer.flipV ? 1 : 0, filt, own ? 1 : 0, layer.x, layer.y, layer.w, layer.h,
+    layer.imgScale || 1, layer.imgOffsetX || 0, layer.imgOffsetY || 0, region.x, region.w, region.h]
+    .map(v => typeof v === 'number' ? Math.round(v * 100) / 100 : v).join('|');
+  let per = foldBlurTiles.get(img);
+  if (!per) { per = {}; foldBlurTiles.set(img, per); }
+  if (per[region.id] && per[region.id].key === key) return per[region.id].canvas;
+  const thumb = foldBlurThumb(img);
+  const a = document.createElement('canvas'); a.width = aw; a.height = ah;
+  const ac = a.getContext('2d'); ac.imageSmoothingQuality = 'high';
+  const paint = (cx, cy, dw, dh) => {
+    ac.save();
+    if ('filter' in ac) ac.filter = filt;
+    ac.translate(cx, cy);
+    if (rot) ac.rotate(rot * Math.PI / 180);
+    if (layer.flipH || layer.flipV) ac.scale(layer.flipH ? -1 : 1, layer.flipV ? -1 : 1);
+    ac.drawImage(thumb, -dw / 2, -dh / 2, dw, dh);
+    ac.restore();
+  };
+  const swap = (rot === 90 || rot === 270);
+  const base = coverFit(thumb.width, thumb.height, swap ? ah : aw, swap ? aw : ah);
+  paint(aw / 2, ah / 2, base.w, base.h);
+  if (own) {
+    const k = aw / region.w;   // px do ladrilho por mm
+    const p = imagePlacement(layer, (layer.x - region.x) * k, (layer.y - region.y) * k, layer.w * k, layer.h * k, v => v * k);
+    paint(p.cx, p.cy, p.dw, p.dh);
+  }
+  // reduz pela metade e amplia de volta: já é um desfoque, e funciona em qualquer navegador
+  const b = document.createElement('canvas'); b.width = Math.max(4, Math.round(aw / 2)); b.height = Math.max(4, Math.round(ah / 2));
+  const bc = b.getContext('2d'); bc.imageSmoothingQuality = 'high';
+  bc.drawImage(a, 0, 0, b.width, b.height);
+  const t = document.createElement('canvas'); t.width = aw * 2; t.height = ah * 2;
+  const tc = t.getContext('2d'); tc.imageSmoothingQuality = 'high';
+  tc.drawImage(b, 0, 0, t.width, t.height);   // base opaca: o desfoque por cima deixaria a borda do ladrilho transparente
+  const r = Math.max(t.width, t.height) / 48;
+  if ('filter' in tc) {
+    tc.filter = 'blur(' + r.toFixed(2) + 'px)';
+    tc.drawImage(b, 0, 0, t.width, t.height);
+    tc.filter = 'none';
+  } else {
+    // navegador sem filtro no canvas (Safari): média de cópias deslocadas, pra sumir a grade da ampliação
+    [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]].forEach((o, i) => {
+      tc.globalAlpha = 1 / (i + 2);
+      tc.drawImage(b, o[0], o[1], t.width, t.height);
+    });
+    tc.globalAlpha = 1;
+  }
+  per[region.id] = { key, canvas: t };
+  return t;
+}
+function drawFoldBlur(c, scaleFn, w, h){
+  const g = gabarito;
+  if (!g || !g.fold || !g.fold.some(v => v > 0)) return;
+  const picks = foldBlurPhotos(g);
+  if (!picks.length) return;
+  const safe = safeAreaRect(g);
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, w, h);
+  c.rect(scaleFn(safe.x), scaleFn(safe.y), scaleFn(safe.w), scaleFn(safe.h));
+  c.clip('evenodd');
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  picks.forEach(p => {
+    const x0 = Math.round(scaleFn(p.region.x)), x1 = Math.round(scaleFn(p.region.x + p.region.w));
+    c.drawImage(foldBlurTile(p.layer, p.region, p.own), x0, 0, x1 - x0, h);
+  });
+  c.restore();
 }
 function drawSpineBand(c, w, h){
   if (!(background.spineBand && background.spineBand.enabled && gabarito) || gabarito.single) return;
@@ -2947,6 +3379,7 @@ function drawSpineBand(c, w, h){
 function spineBandOnTop(){ return !!(background.spineBand && background.spineBand.enabled && background.spineBand.onTop); }
 function drawSceneLayers(c, scaleFn, w, h){
   drawMainBackground(c, w, h);
+  drawFoldBlur(c, scaleFn, w, h);
   const onTop = spineBandOnTop();
   function drawOne(l){
     if (l.type === 'image') drawImageLayer(c, l, scaleFn);
@@ -3025,6 +3458,18 @@ function drawTextLayer(c, layer, scaleFn){
   }
   setTextFontScaled(c, layer, scaleFn);
   c.fillStyle = layer.color;
+  if (layer.gradient && layer.gradient.enabled) {
+    // degradê das letras: atravessa o bloco de texto inteiro (todas as linhas), na direção escolhida
+    const gb = layerBBoxScaled(layer, scaleFn);
+    const rad = (layer.gradient.angle == null ? 90 : layer.gradient.angle) * Math.PI / 180;
+    const dx = Math.cos(rad), dy = Math.sin(rad);
+    const half = (Math.abs(gb.w * dx) + Math.abs(gb.h * dy)) / 2 || 1;
+    const gcx = gb.x + gb.w / 2, gcy = gb.y + gb.h / 2;
+    const grad = c.createLinearGradient(gcx - dx * half, gcy - dy * half, gcx + dx * half, gcy + dy * half);
+    grad.addColorStop(0, layer.color);
+    grad.addColorStop(1, layer.gradient.color2 || layer.color);
+    c.fillStyle = grad;
+  }
   c.textBaseline = 'top';
   c.textAlign = layer.align || 'left';
   if (layer.shadow && layer.shadow.enabled) {
@@ -3038,6 +3483,29 @@ function drawTextLayer(c, layer, scaleFn){
   let anchorX = bbox.x;
   if (layer.align === 'center') anchorX = bbox.x + bbox.w/2;
   if (layer.align === 'right') anchorX = bbox.x + bbox.w;
+  if (layer.overlay && layer.overlay.enabled) {
+    // sobreposição: uma cópia do texto em outra cor, deslocada, por baixo — o efeito de "duas cores
+    // desencontradas" (impressão deslocada), sem desfoque. Fica atrás, então a cor da frente manda na leitura.
+    const fillMain = c.fillStyle;
+    c.save();
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
+    c.fillStyle = layer.overlay.color;
+    const ox = scaleFn(layer.overlay.dx || 0), oy = scaleFn(layer.overlay.dy || 0);
+    lines.forEach((line, i) => { c.fillText(line, anchorX + ox, bbox.y + oy + i*lineH); });
+    c.restore();
+    c.fillStyle = fillMain;
+  }
+  if (layer.outline && layer.outline.enabled && layer.outline.width > 0) {
+    // contorno por fora das letras: traço de 2× a espessura por baixo, e o preenchimento por cima
+    // cobre a metade de dentro. A sombra (se houver) acompanha o contorno, não o miolo.
+    c.save();
+    c.strokeStyle = layer.outline.color;
+    c.lineWidth = scaleFn(layer.outline.width) * 2;
+    c.lineJoin = 'round'; c.lineCap = 'round'; c.miterLimit = 2;
+    lines.forEach((line, i) => { c.strokeText(line, anchorX, bbox.y + i*lineH); });
+    c.restore();
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
+  }
   lines.forEach((line, i) => { c.fillText(line, anchorX, bbox.y + i*lineH); });
   c.restore();
 }
@@ -3118,21 +3586,60 @@ function drawShapeLayer(c, layer, scaleFn){
   c.fill();
   c.restore();
 }
+// Degradê decorativo. Três jeitos de desenhar:
+//  - retângulo "duro" (layers antigas, sem `feather`): cor sólida → transparente numa direção; as outras
+//    bordas ficam retas e aparecem na foto;
+//  - retângulo com bordas suaves (`feather` 0..1): o mesmo degradê, mas a opacidade cai nas quatro bordas
+//    (fração da meia-largura/meia-altura), então ele some na foto sem marcar o contorno;
+//  - mancha oval (`shape:'oval'`): radial, sólida no centro e transparente na borda — não tem borda nenhuma.
 function drawGradientLayer(c, layer, scaleFn){
   const fx = scaleFn(layer.x), fy = scaleFn(layer.y), fw = scaleFn(layer.w), fh = scaleFn(layer.h);
+  if (!(fw > 0 && fh > 0)) return;
   c.save();
   c.globalAlpha = layer.opacity;
   const cx = fx + fw/2, cy = fy + fh/2;
   if (layer.rotation) { c.translate(cx, cy); c.rotate(layer.rotation * Math.PI/180); c.translate(-cx, -cy); }
-  const rad = (layer.angle ?? 135) * Math.PI / 180;
-  const x1 = cx - Math.cos(rad) * fw/2, y1 = cy - Math.sin(rad) * fh/2;
-  const x2 = cx + Math.cos(rad) * fw/2, y2 = cy + Math.sin(rad) * fh/2;
-  const grad = c.createLinearGradient(x1, y1, x2, y2);
   const [r,g,b] = hexToRgb(layer.color);
-  grad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)');
-  grad.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
-  c.fillStyle = grad;
-  c.fillRect(fx, fy, fw, fh);
+  const rgba = a => 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  const oval = layer.shape === 'oval';
+  const feather = oval ? 0 : clamp(+layer.feather || 0, 0, 1);
+  if (!oval && !feather) {
+    const rad = (layer.angle ?? 135) * Math.PI / 180;
+    const grad = c.createLinearGradient(cx - Math.cos(rad) * fw/2, cy - Math.sin(rad) * fh/2, cx + Math.cos(rad) * fw/2, cy + Math.sin(rad) * fh/2);
+    grad.addColorStop(0, rgba(1)); grad.addColorStop(1, rgba(0));
+    c.fillStyle = grad;
+    c.fillRect(fx, fy, fw, fh);
+    c.restore();
+    return;
+  }
+  // desenha num canvas do tamanho da camada e recorta a opacidade nas bordas (destination-in multiplica o alfa)
+  const ow = Math.max(2, Math.ceil(fw)), oh = Math.max(2, Math.ceil(fh));
+  const off = document.createElement('canvas'); off.width = ow; off.height = oh;
+  const o = off.getContext('2d');
+  if (oval) {
+    o.translate(ow/2, oh/2); o.scale(ow/2, oh/2);
+    const rg = o.createRadialGradient(0, 0, 0, 0, 0, 1);
+    // cai devagar no centro e acelera na borda (suave, sem "anel")
+    [[0,1],[.25,.92],[.5,.66],[.75,.3],[1,0]].forEach(([t,a]) => rg.addColorStop(t, rgba(a)));
+    o.fillStyle = rg; o.fillRect(-1, -1, 2, 2);
+  } else {
+    const rad = (layer.angle ?? 135) * Math.PI / 180;
+    const grad = o.createLinearGradient(ow/2 - Math.cos(rad) * ow/2, oh/2 - Math.sin(rad) * oh/2, ow/2 + Math.cos(rad) * ow/2, oh/2 + Math.sin(rad) * oh/2);
+    grad.addColorStop(0, rgba(1)); grad.addColorStop(1, rgba(0));
+    o.fillStyle = grad; o.fillRect(0, 0, ow, oh);
+    o.globalCompositeOperation = 'destination-in';
+    const ease = t => t * t * (3 - 2 * t);   // smoothstep: começa e termina sem quina
+    const edgeMask = (horizontal) => {
+      const m = horizontal ? o.createLinearGradient(0, 0, ow, 0) : o.createLinearGradient(0, 0, 0, oh);
+      const f = feather / 2;   // fração do lado ocupada pela transição, de cada lado
+      for (let i = 0; i <= 8; i++) { const t = i / 8; m.addColorStop(f * t, 'rgba(0,0,0,' + ease(t) + ')'); }
+      for (let i = 0; i <= 8; i++) { const t = i / 8; m.addColorStop(1 - f * (1 - t), 'rgba(0,0,0,' + ease(1 - t) + ')'); }
+      return m;
+    };
+    o.fillStyle = edgeMask(true); o.fillRect(0, 0, ow, oh);
+    o.fillStyle = edgeMask(false); o.fillRect(0, 0, ow, oh);
+  }
+  c.drawImage(off, fx, fy, fw, fh);
   c.restore();
 }
 function shapeThumbDataUrl(shapeId, color, size){
@@ -3168,7 +3675,7 @@ function addGradientOverlayLayer(color){
   const cy = base ? base.y + base.h/2 : g.h/2;
   const layer = {
     id: uid('grad'), type:'gradient', name:'Degradê',
-    x: cx - w/2, y: cy - h/2, w, h, color, angle:135,
+    x: cx - w/2, y: cy - h/2, w, h, color, angle:135, shape:'rect', feather:0.6,
     opacity:1, rotation:0, visible:true, locked:false,
   };
   layers.push(layer);
@@ -3299,6 +3806,50 @@ async function registerCustomFont(family, dataUrl, label, persist, targetArr){
     return false;
   }
 }
+// ---- Fontes de uma arte salva ----
+// Fonte importada do computador ("Custom_…") só existe no navegador de quem importou. Por isso o
+// design salvo leva junto (design.fonts) o arquivo das fontes importadas que os textos usam; quem
+// abre/baixa a arte em outro computador registra essas fontes antes de desenhar.
+function fontFamilyOf(v){ const m = /^\s*"([^"]+)"/.exec(String(v || '')); return m ? m[1] : null; }
+function fontStemOf(family){ return String(family || '').replace(/_[a-z0-9]+$/, '').replace(/^(Custom|Site)_/, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function embeddedFontsFor(ls){
+  const used = new Set((ls || []).filter(l => l.type === 'text').map(l => fontFamilyOf(l.font)).filter(Boolean));
+  return CUSTOM_FONTS.filter(f => used.has(f.family)).map(f => ({ family: f.family, dataUrl: f.dataUrl, label: f.label }));
+}
+function currentDesignJson(){
+  return { layers: layers.map(l => { const c = Object.assign({}, l); delete c._img; return c; }), background, pedido, coverMode, fonts: embeddedFontsFor(layers) };
+}
+function fontSpecOf(l){ return (l.italic ? 'italic ' : '') + (l.bold ? '700 ' : '400 ') + '40px ' + l.font; }
+// Garante que as fontes dos textos de `ls` estão prontas pra desenhar. Devolve os nomes das que
+// continuam faltando (fonte importada que não veio junto — artes enviadas antes dessa correção — ou
+// fonte do site que foi apagada). Se alguém tiver importado aqui o mesmo arquivo de fonte (ou ela
+// existir no site com o mesmo nome), o texto passa a usar essa.
+async function ensureDesignFonts(design, ls){
+  for (const f of (design && design.fonts) || []) {
+    if (f && f.family && f.dataUrl && !allFonts().some(x => x.family === f.family)) await registerCustomFont(f.family, f.dataUrl, f.label, false);
+  }
+  if (siteAssetsPromise) { try { await siteAssetsPromise; } catch (e) {} }
+  const texts = (ls || []).filter(l => l.type === 'text' && l.font);
+  const missing = [];
+  texts.forEach(l => {
+    const fam = fontFamilyOf(l.font);
+    if (!fam || !/^(Custom|Site)_/.test(fam) || allFonts().some(x => x.family === fam)) return;
+    const stem = fontStemOf(fam);
+    const twin = stem && allFonts().find(x => x.family && fontStemOf(x.family) === stem) ||
+      stem && allFonts().find(x => x.family && x.label && x.label.replace(/\s*\(site\)$/, '').toLowerCase().replace(/[^a-z0-9]/g, '') === stem);
+    if (twin) { l.font = twin.v; return; }
+    const emb = ((design && design.fonts) || []).find(f => f.family === fam);
+    const nome = (emb && emb.label) || fam.replace(/^(Custom|Site)_/, '').replace(/_[a-z0-9]+$/, '').replace(/_/g, ' ');
+    if (!missing.includes(nome)) missing.push(nome);
+  });
+  if (typeof document !== 'undefined' && document.fonts) await Promise.all(texts.map(l => document.fonts.load(fontSpecOf(l)).catch(() => null)));
+  return missing;
+}
+function missingFontsMsg(missing){
+  return (missing.length > 1 ? 'As fontes ' : 'A fonte ') + missing.map(n => '"' + n + '"').join(', ') +
+    (missing.length > 1 ? ' não estão' : ' não está') + ' neste computador — foi importada do computador de quem montou a arte, e os textos com ela sairiam na fonte padrão. ' +
+    'Peça pra pessoa abrir a arte e reenviar (agora a fonte vai junto), ou importe aqui o mesmo arquivo de fonte (Editar arte → Texto → Importar fonte) e baixe de novo.';
+}
 function saveCustomFontsToStorage(){
   try {
     const list = CUSTOM_FONTS.map(f => ({ family: f.family, dataUrl: f.dataUrl, label: f.label }));
@@ -3310,7 +3861,14 @@ function loadCustomFontsFromStorage(){
   try { list = JSON.parse(localStorage.getItem('capabuilder:customfonts') || '[]'); } catch (e) { list = []; }
   list.forEach(entry => registerCustomFont(entry.family, entry.dataUrl, entry.label, false));
 }
-async function loadSiteAssets(){
+// Promessa da última carga de ícones/fontes do site — quem desenha a arte fora do editor (baixar
+// arte, gerar mockup, abrir pedido) espera ela antes, senão o texto sai na fonte padrão.
+let siteAssetsPromise = null;
+function loadSiteAssets(){
+  siteAssetsPromise = loadSiteAssetsNow();
+  return siteAssetsPromise;
+}
+async function loadSiteAssetsNow(){
   SITE_ICONS = [];
   SITE_FONTS = [];
   try {
@@ -3434,6 +3992,27 @@ function drawGuides(c, scaleFn){
     const only = safeAreaRect(g);
     c.setLineDash([6*pxRatio,4*pxRatio]); c.strokeStyle = getCss('--guide'); c.globalAlpha = 1; c.lineWidth = 2.2 * pxRatio;
     c.strokeRect(scaleFn(only.x), scaleFn(only.y), scaleFn(only.w), scaleFn(only.h));
+    if (g.wall) {
+      // lateral da tampa (caixa MOD 018): faixa que dobra pro lado da caixa — aparece, precisa de foto,
+      // mas não é lugar de texto. Hachura leve + rótulo, e o miolo (a tampa em si) com linha-guia.
+      const inner = { x: only.x + g.wall, y: only.y + g.wall, w: only.w - 2 * g.wall, h: only.h - 2 * g.wall };
+      c.save();
+      c.beginPath();
+      c.rect(scaleFn(only.x), scaleFn(only.y), scaleFn(only.w), scaleFn(only.h));
+      c.rect(scaleFn(inner.x), scaleFn(inner.y), scaleFn(inner.w), scaleFn(inner.h));
+      c.clip('evenodd');
+      c.strokeStyle = getCss('--accent'); c.globalAlpha = 0.22; c.lineWidth = 1.2 * pxRatio; c.setLineDash([]);
+      const step = 14 * pxRatio, W = scaleFn(g.w), H = scaleFn(g.h);
+      for (let d = -H; d < W + H; d += step) { c.beginPath(); c.moveTo(d, H); c.lineTo(d + H, 0); c.stroke(); }
+      c.restore();
+      c.setLineDash([6*pxRatio,4*pxRatio]); c.strokeStyle = getCss('--accent-strong'); c.globalAlpha = 0.9; c.lineWidth = 1.6 * pxRatio;
+      c.strokeRect(scaleFn(inner.x), scaleFn(inner.y), scaleFn(inner.w), scaleFn(inner.h));
+      c.setLineDash([]);
+      c.fillStyle = getCss('--accent-strong'); c.globalAlpha = 0.85;
+      c.font = '600 ' + Math.min(11 * pxRatio, scaleFn(g.wall) * 0.5) + 'px system-ui, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('LATERAL DA TAMPA · PREENCHER COM FOTO, SEM TEXTO', scaleFn(g.w / 2), scaleFn(only.y + g.wall / 2));
+    }
     c.restore();
     return;
   }
@@ -3569,6 +4148,13 @@ function runValidation(){
         if (!g.single && rectsOverlap(spineSafe, bbox)) {
           list.push({ layerId: l.id, level:'error', msg: 'Texto "' + label + '" invade a dobra do dorso (' + g.spineMargin + ' mm de cada lado da lombada) — essa faixa aparece no álbum, mas curva junto com a lombada e o texto ficaria deformado. Afaste pra dentro do painel.' });
           l.hasIssue = true;
+        }
+        if (g.wall && rectContains(safe, bbox)) {
+          const tampa = { x: safe.x + g.wall, y: safe.y + g.wall, w: safe.w - 2 * g.wall, h: safe.h - 2 * g.wall };
+          if (!rectContains(tampa, bbox)) {
+            list.push({ layerId: l.id, level:'warning', msg: 'Texto "' + label + '" está na lateral da tampa (faixa de ' + g.wall + ' mm que dobra pro lado da caixa) — fica torto e cortado na dobra. Afaste pra dentro da tampa.' });
+            l.hasWarning = true;
+          }
         }
         if (g.textInset && rectContains(safe, bbox)) {
           const inner = { x: safe.x + g.textInset, y: safe.y + g.textInset, w: safe.w - 2 * g.textInset, h: safe.h - 2 * g.textInset };
@@ -3784,7 +4370,7 @@ function addSpineIconLayer(iconSpec){
   const dobra = embaixo ? foldBase(g) : foldTopo(g);
   const visivel = Math.max(capH - dobra, 8);
   const size = clamp(Math.min(g.spine * 0.6, visivel * 0.7), 8, 30);
-  const capCy = embaixo ? g.h - dobra - visivel/2 : dobra + visivel/2;
+  const capCy = spineCapIconCenterY(g, background.spineBand);
   const existing = layers.find(l => l.spine && (l.type === 'shape' || l.type === 'icon') && l.name === 'Ícone do dorso');
   const tint = (existing && (existing.tintColor || existing.color)) || '#000000';
   layers = layers.filter(l => l !== existing);
@@ -4026,10 +4612,7 @@ function renderFundoPanel(){
         '<option value="bottom"' + (background.spineBand.capPosition==='bottom'?' selected':'') + '>Base</option>' +
         '</select></div></div>';
       html += '<label>Formato</label>';
-      html += '<div class="guided-shape-grid" id="bg-emblem-shape-grid">' +
-        SPINE_CAP_SHAPES.map(s => '<button type="button" class="guided-shape-card' + ((background.spineBand.capShape||'arredondado')===s.id ? ' on' : '') + '" data-cap-shape="' + s.id + '">' +
-          '<img src="' + capShapeThumbDataUrl(s.id) + '" width="88" height="56" alt=""><span>' + escapeHtml(s.label) + '</span></button>').join('') +
-        '</div>';
+      html += capShapeGridHtml('bg-emblem-shape-grid', background.spineBand.capShape || 'arredondado');
       html += '<p class="hint">Cria uma área com cor diferente no dorso, tipo um selo — use ＋ Ícone do dorso (na aba Enfeites) para colocar um ícone dentro dela.</p>';
     }
   }
@@ -4096,6 +4679,7 @@ function wireFundoPanel(){
   document.querySelectorAll('#bg-emblem-shape-grid [data-cap-shape]').forEach(btn => {
     btn.addEventListener('click', () => { background.spineBand.capShape = btn.getAttribute('data-cap-shape'); afterMutate(); });
   });
+  wireCapShapeSearch();
   const bgEmblemPos = $('bg-emblem-position'); if (bgEmblemPos) bgEmblemPos.addEventListener('change', e => { background.spineBand.capPosition = e.target.value; afterMutate(); });
 }
 
@@ -4105,7 +4689,7 @@ function renderEnfeitesPanel(){
   if (!panel) return;
   let html = '<div class="panel-section" style="border-bottom:none">';
   html += '<h2>Degradê</h2>';
-  html += '<p class="hint">Um degradê pequeno, de cor sólida até transparente, pra sobrepor numa foto — arraste, redimensione e gire como qualquer enfeite depois de adicionar.</p>';
+  html += '<p class="hint">Um degradê pequeno, de cor sólida até transparente, pra sobrepor numa foto — já vem com bordas suaves, pra se misturar com a foto sem marcar o contorno. Arraste, redimensione e gire como qualquer enfeite.</p>';
   html += '<div class="gradient-palette">' + GRADIENT_PRESETS.map((g, i) =>
     '<button type="button" class="gradient-swatch" data-tooltip="' + escapeHtml(g.label) + '" data-add-gradient="' + i + '" style="background:linear-gradient(135deg,' + g.color1 + ',transparent)"></button>'
   ).join('') + '</div>';
@@ -4119,14 +4703,14 @@ function renderEnfeitesPanel(){
       if (!spineGrupos.has(cat)) spineGrupos.set(cat, []);
       spineGrupos.get(cat).push(a);
     });
-    html += '<div id="spine-icon-picker">';
+    html += iconSearchHtml('spine-icon-picker') + '<div id="spine-icon-picker">';
     Array.from(spineGrupos.keys()).sort((a,b) => a.localeCompare(b, 'pt-BR')).forEach(cat => {
       html += '<p class="hint-label" style="margin:8px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;font-size:10.5px">' + escapeHtml(cat) + '</p>';
       html += '<div class="enfeite-grid">' +
-        spineGrupos.get(cat).map(a => '<button class="enfeite-swatch" data-spine-url="' + a.url + '" data-nome="' + escapeHtml(a.nome) + '" title="' + escapeHtml(a.nome) + '"><img src="' + a.url + '" alt="" loading="lazy" decoding="async"></button>').join('') +
+        spineGrupos.get(cat).map(a => '<button class="enfeite-swatch" data-spine-url="' + a.url + '" data-nome="' + escapeHtml(a.nome) + '"' + iconBuscaAttr(a) + ' title="' + escapeHtml(a.nome) + '"><img src="' + a.url + '" alt="" loading="lazy" decoding="async"></button>').join('') +
         '</div>';
     });
-    html += '</div>';
+    html += ICON_SEARCH_EMPTY + '</div>';
     html += '<div class="divider-tiny"></div>';
   }
   if (SITE_ICONS.length) {
@@ -4134,11 +4718,12 @@ function renderEnfeitesPanel(){
     html += '<h2>Ícones do site</h2>';
     function iconSwatchHtml(a){
       const isFav = favIcons.has(a.id);
-      return '<button class="enfeite-swatch" data-url="' + a.url + '" data-nome="' + escapeHtml(a.nome) + '" title="' + escapeHtml(a.nome) + '">' +
+      return '<button class="enfeite-swatch" data-url="' + a.url + '" data-nome="' + escapeHtml(a.nome) + '"' + iconBuscaAttr(a) + ' title="' + escapeHtml(a.nome) + '">' +
         '<img src="' + a.url + '" alt="" loading="lazy" decoding="async">' +
         '<span class="enfeite-fav' + (isFav ? ' on' : '') + '" data-fav-icon="' + a.id + '" title="' + (isFav ? 'Remover dos favoritos' : 'Favoritar') + '">' + (isFav ? '★' : '☆') + '</span>' +
         '</button>';
     }
+    html += iconSearchHtml('site-icon-picker') + '<div id="site-icon-picker">';
     const favoritedIcons = SITE_ICONS.filter(a => favIcons.has(a.id));
     if (favoritedIcons.length) {
       html += '<p class="hint-label" style="margin:8px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;font-size:10.5px">★ Favoritos</p>';
@@ -4154,6 +4739,7 @@ function renderEnfeitesPanel(){
       html += '<p class="hint-label" style="margin:8px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;font-size:10.5px">' + escapeHtml(cat) + '</p>';
       html += '<div class="enfeite-grid site-icon-grid">' + siteGrupos.get(cat).map(iconSwatchHtml).join('') + '</div>';
     });
+    html += ICON_SEARCH_EMPTY + '</div>';
   }
   html += '<div class="divider-tiny"></div>';
   html += '<h2>Importar</h2>';
@@ -4182,6 +4768,7 @@ function renderEnfeitesPanel(){
     });
   });
 
+  wireIconSearch();
   const iconInput = document.getElementById('file-icon-import');
   document.getElementById('btn-import-icon').addEventListener('click', () => iconInput.click());
   iconInput.addEventListener('change', async (e) => {
@@ -4456,6 +5043,7 @@ function openFontPicker(anchorEl, currentValue, onSelect, initialPreviewText){
       btn.addEventListener('click', () => {
         const value = btn.getAttribute('data-value');
         onSelect(value, fonts.find(f => f.v === value));
+        warnIfFontMissing(value);
         closeFontPicker();
       });
     });
@@ -4653,6 +5241,61 @@ function renderDesignPalette(){
   html += '</div></div>';
   return html;
 }
+// Degradê nas letras: cor 1 → cor 2 em qualquer ângulo (0° = esquerda→direita, 90° = de cima pra baixo).
+const TEXT_GRADIENT_PRESETS = [
+  { label:'Ouro', c1:'#fff1b0', c2:'#c9972b' },
+  { label:'Rosé', c1:'#f7c6c7', c2:'#b76e79' },
+  { label:'Pôr do sol', c1:'#ffb347', c2:'#c2185b' },
+  { label:'Fogo', c1:'#ffd24a', c2:'#e0301e' },
+  { label:'Oceano', c1:'#7fd8ff', c2:'#1f5fbf' },
+  { label:'Esmeralda', c1:'#9be8c1', c2:'#1b7a55' },
+  { label:'Lavanda', c1:'#e0b3ff', c2:'#6a2fb8' },
+  { label:'Prata', c1:'#ffffff', c2:'#8f9aa5' },
+];
+function defaultTextGradient(color){
+  const lum = relLuminance(hexToRgb(color || '#000000'));
+  return { enabled:true, color2: lum < 0.45 ? lightenHex(color, 0.7) : darkenHex(color, 0.55), angle: 90 };
+}
+function defaultTextOverlay(color){
+  const lum = relLuminance(hexToRgb(color || '#000000'));
+  return { enabled:true, color: lum < 0.45 ? lightenHex(color, 0.5) : '#e0457b', dx: 0.8, dy: 0.8 };
+}
+function textOverlayControlsHtml(sel){
+  const on = !!(sel.overlay && sel.overlay.enabled);
+  let html = '<label class="checkline"><input type="checkbox" id="p-ovl-on" ' + (on ? 'checked' : '') + '> Sobreposição de cor (cópia deslocada)</label>';
+  if (on) {
+    html += '<div class="prop-row"><div><label>Cor de trás</label>' + colorSwatchHtml('p-ovl-color', sel.overlay.color) + '</div></div>' +
+      '<div class="prop-row"><div><label>Deslocar → (mm)</label><input type="number" id="p-ovl-dx" min="-10" max="10" step="0.1" value="' + sel.overlay.dx + '"></div>' +
+      '<div><label>Deslocar ↓ (mm)</label><input type="number" id="p-ovl-dy" min="-10" max="10" step="0.1" value="' + sel.overlay.dy + '"></div></div>' +
+      '<p class="hint">Uma segunda cor aparece atrás das letras, levemente deslocada — como duas impressões que não encaixam perfeito.</p>';
+  }
+  return html;
+}
+function defaultTextOutline(color){
+  const lum = relLuminance(hexToRgb(color || '#000000'));
+  return { enabled:true, color: lum < 0.45 ? '#ffffff' : '#1b2321', width: 0.6 };
+}
+function textOutlineControlsHtml(sel){
+  const on = !!(sel.outline && sel.outline.enabled);
+  let html = '<label class="checkline"><input type="checkbox" id="p-out-on" ' + (on ? 'checked' : '') + '> Contorno nas letras</label>';
+  if (on) {
+    html += '<div class="prop-row"><div><label>Cor do contorno</label>' + colorSwatchHtml('p-out-color', sel.outline.color) + '</div>' +
+      '<div><label>Espessura (mm)</label><input type="number" id="p-out-width" min="0.1" max="5" step="0.1" value="' + sel.outline.width + '"></div></div>';
+  }
+  return html;
+}
+function textGradientControlsHtml(sel){
+  const on = !!(sel.gradient && sel.gradient.enabled);
+  let html = '<label class="checkline"><input type="checkbox" id="p-grad-on" ' + (on ? 'checked' : '') + '> Degradê nas letras</label>';
+  if (on) {
+    const ang = sel.gradient.angle == null ? 90 : sel.gradient.angle;
+    html += '<div class="prop-row"><div><label>Cor 2 </label>' + colorSwatchHtml('p-grad-color2', sel.gradient.color2) + '</div></div>' +
+      '<div class="prop-row"><div><label>Direção (' + ang + '°)</label><input type="range" id="p-grad-angle" min="0" max="360" value="' + ang + '"></div></div>' +
+      '<p class="hint-label" style="margin:4px 0">Degradês prontos</p><div class="gradient-palette">' + TEXT_GRADIENT_PRESETS.map((g, i) =>
+        '<button type="button" class="gradient-swatch" data-tooltip="' + g.label + '" data-text-grad="' + i + '" style="background:linear-gradient(180deg,' + g.c1 + ',' + g.c2 + ')"></button>').join('') + '</div>';
+  }
+  return html;
+}
 // Sombra: mesmo controle pro texto e pro ícone. Camadas antigas (rascunhos/pedidos salvos antes de
 // o ícone ter sombra) não têm o bloco, então ele é criado desligado na hora de abrir o painel.
 function shadowControlsHtml(sel){
@@ -4686,7 +5329,10 @@ function renderPropsPanel(){
       html += '<div class="prop-row"><div><label>Fonte</label>' + fontPickerButtonHtml('p-font', sel.font) + '</div></div>';
       html += '<div class="prop-row"><div><label>Tamanho (mm)</label><input type="number" id="p-size" min="4" max="80" step="0.5" value="' + sel.size + '"></div>' +
         '<div><label>Opacidade</label><input type="range" id="p-opacity" min="0" max="100" value="' + Math.round(sel.opacity*100) + '"></div></div>';
-      html += '<div class="prop-row"><div><label>Cor</label>' + colorSwatchHtml('p-color', sel.color) + '</div></div>';
+      html += '<div class="prop-row"><div><label>' + (sel.gradient && sel.gradient.enabled ? 'Cor 1' : 'Cor') + '</label>' + colorSwatchHtml('p-color', sel.color) + '</div></div>';
+      html += textGradientControlsHtml(sel);
+      html += textOutlineControlsHtml(sel);
+      html += textOverlayControlsHtml(sel);
       html += '<div class="prop-row"><div><label>Estilo</label><div class="btn-toggle-group">' +
         '<button data-t="bold" class="' + (sel.bold?'on':'') + '"><b>N</b></button>' +
         '<button data-t="italic" class="' + (sel.italic?'on':'') + '"><i>I</i></button>' +
@@ -4760,14 +5406,20 @@ function renderPropsPanel(){
 
     if (sel.type === 'gradient') {
       html += '<div class="prop-row"><div><label>Cor</label>' + colorSwatchHtml('p-color', sel.color) + '</div></div>';
-      html += '<div class="prop-row"><div><label>Direção do degradê (' + (sel.angle ?? 135) + '°)</label><input type="range" id="p-angle" min="0" max="360" value="' + (sel.angle ?? 135) + '"></div></div>';
+      const oval = sel.shape === 'oval', feather = +sel.feather || 0;
+      html += '<div class="prop-row"><div><label>Formato</label><select id="p-grad-shape"><option value="rect"' + (oval ? '' : ' selected') + '>Retângulo</option><option value="oval"' + (oval ? ' selected' : '') + '>Mancha oval</option></select></div></div>';
+      if (!oval) {
+        html += '<div class="prop-row"><div><label>Direção do degradê (' + (sel.angle ?? 135) + '°)</label><input type="range" id="p-angle" min="0" max="360" value="' + (sel.angle ?? 135) + '"></div></div>';
+        html += '<label class="checkline"><input type="checkbox" id="p-grad-feather-on" ' + (feather ? 'checked' : '') + '> Bordas suaves (se mistura com a foto)</label>';
+        if (feather) html += '<div class="prop-row"><div><label>Suavidade das bordas (' + Math.round(feather * 100) + '%)</label><input type="range" id="p-grad-feather" min="10" max="100" value="' + Math.round(feather * 100) + '"></div></div>';
+      }
       html += '<div class="prop-row"><div><label>Largura (mm)</label><input type="number" id="p-w" min="8" step="1" value="' + Math.round(sel.w) + '"></div>' +
         '<div><label>Altura (mm)</label><input type="number" id="p-h" min="8" step="1" value="' + Math.round(sel.h) + '"></div></div>';
       html += '<div class="prop-row"><div><label>X (mm)</label><input type="number" id="p-x" step="1" value="' + Math.round(sel.x) + '"></div>' +
         '<div><label>Y (mm)</label><input type="number" id="p-y" step="1" value="' + Math.round(sel.y) + '"></div></div>';
       html += '<div class="prop-row"><div><label>Intensidade</label><input type="range" id="p-opacity" min="0" max="100" value="' + Math.round(sel.opacity*100) + '"></div></div>';
       html += '<div class="prop-row"><div><label>Rotação (°)</label><input type="number" id="p-rotation" min="-180" max="180" step="1" value="' + Math.round(sel.rotation||0) + '"></div></div>';
-      html += '<p class="hint">Vai da cor sólida até transparente — arraste pra posicionar em cima da foto, redimensione pelas alças.</p>';
+      html += '<p class="hint">' + (oval ? 'Sólido no centro e some na borda — não deixa marca nenhuma na foto.' : feather ? 'Vai da cor sólida até transparente e some nas bordas, sem marcar o contorno na foto.' : 'Vai da cor sólida até transparente. Sem "Bordas suaves", as bordas retas aparecem na foto.') + ' Arraste pra posicionar, redimensione pelas alças.</p>';
     }
 
     if (sel.type === 'icon') {
@@ -4825,7 +5477,40 @@ function wirePropsPanel(sel){
   const opacity = $('p-opacity'); if (opacity) { opacity.addEventListener('input', e => { sel.opacity = (+e.target.value)/100; render(); }); opacity.addEventListener('change', () => afterMutate()); }
   const rotation = $('p-rotation'); if (rotation) rotation.addEventListener('change', e => { sel.rotation = normalizeAngle(+e.target.value); afterMutate(); });
   const gradAngle = $('p-angle'); if (gradAngle) { gradAngle.addEventListener('input', e => { sel.angle = +e.target.value; render(); }); gradAngle.addEventListener('change', () => afterMutate()); }
+  const gradShape = $('p-grad-shape'); if (gradShape) gradShape.addEventListener('change', e => { sel.shape = e.target.value; renderPropsPanel(); afterMutate(); });
+  const featherOn = $('p-grad-feather-on'); if (featherOn) featherOn.addEventListener('change', e => { sel.feather = e.target.checked ? 0.6 : 0; renderPropsPanel(); afterMutate(); });
+  const featherR = $('p-grad-feather'); if (featherR) { featherR.addEventListener('input', e => { sel.feather = (+e.target.value) / 100; render(); }); featherR.addEventListener('change', () => { renderPropsPanel(); afterMutate(); }); }
 
+  const gradOn = $('p-grad-on');
+  if (gradOn) gradOn.addEventListener('change', e => {
+    if (e.target.checked) sel.gradient = Object.assign(defaultTextGradient(sel.color), sel.gradient && sel.gradient.color2 ? { color2: sel.gradient.color2, angle: sel.gradient.angle } : {}, { enabled: true });
+    else if (sel.gradient) sel.gradient.enabled = false;
+    renderPropsPanel(); afterMutate();
+  });
+  wireColorSwatch('p-grad-color2', hex => { sel.gradient.color2 = hex; render(); }, () => afterMutate());
+  const gradAng = $('p-grad-angle'); if (gradAng) { gradAng.addEventListener('input', e => { sel.gradient.angle = +e.target.value; render(); }); gradAng.addEventListener('change', () => { renderPropsPanel(); afterMutate(); }); }
+  document.querySelectorAll('[data-text-grad]').forEach(btn => btn.addEventListener('click', () => {
+    const g = TEXT_GRADIENT_PRESETS[+btn.getAttribute('data-text-grad')];
+    sel.color = g.c1; sel.gradient = { enabled:true, color2: g.c2, angle: sel.gradient && sel.gradient.angle != null ? sel.gradient.angle : 90 };
+    renderPropsPanel(); afterMutate();
+  }));
+  const outOn = $('p-out-on');
+  if (outOn) outOn.addEventListener('change', e => {
+    if (e.target.checked) sel.outline = Object.assign(defaultTextOutline(sel.color), sel.outline && sel.outline.color ? { color: sel.outline.color, width: sel.outline.width } : {}, { enabled: true });
+    else if (sel.outline) sel.outline.enabled = false;
+    renderPropsPanel(); afterMutate();
+  });
+  wireColorSwatch('p-out-color', hex => { sel.outline.color = hex; render(); }, () => afterMutate());
+  const outW = $('p-out-width'); if (outW) { outW.addEventListener('input', e => { sel.outline.width = clamp(+e.target.value || 0.1, 0.1, 5); render(); }); outW.addEventListener('change', () => afterMutate()); }
+  const ovlOn = $('p-ovl-on');
+  if (ovlOn) ovlOn.addEventListener('change', e => {
+    if (e.target.checked) sel.overlay = Object.assign(defaultTextOverlay(sel.color), sel.overlay && sel.overlay.color ? { color: sel.overlay.color, dx: sel.overlay.dx, dy: sel.overlay.dy } : {}, { enabled: true });
+    else if (sel.overlay) sel.overlay.enabled = false;
+    renderPropsPanel(); afterMutate();
+  });
+  wireColorSwatch('p-ovl-color', hex => { sel.overlay.color = hex; render(); }, () => afterMutate());
+  const ovlDx = $('p-ovl-dx'); if (ovlDx) { ovlDx.addEventListener('input', e => { sel.overlay.dx = +e.target.value || 0; render(); }); ovlDx.addEventListener('change', () => afterMutate()); }
+  const ovlDy = $('p-ovl-dy'); if (ovlDy) { ovlDy.addEventListener('input', e => { sel.overlay.dy = +e.target.value || 0; render(); }); ovlDy.addEventListener('change', () => afterMutate()); }
   const shadowOn = $('p-shadow-on'); if (shadowOn) shadowOn.addEventListener('change', e => { sel.shadow.enabled = e.target.checked; renderPropsPanel(); afterMutate(); });
   const tintOn = $('p-tint-on'); if (tintOn) tintOn.addEventListener('change', e => { sel.tintColor = e.target.checked ? ENFEITE_COLORS[0].hex : null; renderPropsPanel(); render(); afterMutate(); });
   wireColorSwatch('p-tint-color', hex => { sel.tintColor = hex; render(); }, () => afterMutate());
@@ -5676,7 +6361,7 @@ function updateZoneLabels(){
   const cssW = mm(g.w) / WORK * CSS_PX_PER_MM * zoom;
   const spineLeft = (g.w - g.spine) / 2, spineRight = spineLeft + g.spine;
   el.style.width = cssW + 'px';
-  if (g.single) { el.innerHTML = '<span style="flex:1">Frente e verso · mesmo gabarito</span>'; return; }
+  if (g.single) { el.innerHTML = '<span style="flex:1">' + (g.panelLabel ? escapeHtml(g.panelLabel) + ' · painel único' : 'Frente e verso · mesmo gabarito') + '</span>'; return; }
   el.innerHTML =
     '<span style="flex:' + spineLeft + '">Contracapa</span>' +
     '<span style="flex:' + g.spine + '">Lombada</span>' +
@@ -5943,7 +6628,7 @@ function renderSimpleMockupCanvas(scaleOverride){
   const safe = safeAreaRect(g);
   const spineLeft = (g.w - g.spine) / 2, spineRight = spineLeft + g.spine;
   const panels = g.single
-    ? [{ x0: safe.x, x1: safe.x + safe.w, label: 'AGENDA' }]
+    ? [{ x0: safe.x, x1: safe.x + safe.w, label: (g.panelLabel || 'AGENDA').toUpperCase() }]
     : [
       { x0: safe.x, x1: spineLeft, label: 'CONTRA CAPA' },
       { x0: spineLeft, x1: spineRight, label: 'LOMBADA' },

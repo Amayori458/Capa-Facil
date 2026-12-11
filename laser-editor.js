@@ -9,6 +9,26 @@ window.LaserEditor = (() => {
   const SNAP_PX = 6;
   const DEFAULT_TEXT = 'Seu texto';
   const MATERIALS = { courino: 'Courino', tecido: 'Tecido' };
+  // Cartela da casa (a mesma da Bancada, lib/capa/catalogo.js; não existe C13). Texturas em
+  // texturas-laser/<código>.jpg, geradas por tests/gerar-texturas-laser.cjs e sem a luz desigual da foto:
+  // Bege e Caramelo saem da "Paleta de cores courino" que o usuário mandou (o Vermelho e o Tork café DAQUELA
+  // paleta não são as cores da cartela e não entram); as outras, Havana inclusive, dos arquivos do site (Site\Paleta);
+  // os tecidos, da "Paleta de cores tecido". A cor média só é usada se a textura não carregar.
+  const COLORS = {
+    courino: [
+      ['C1', 'Havana', '#a66f4c'], ['C2', 'Bege', '#eadac6'], ['C3', 'Conhaque', '#d98f68'], ['C4', 'Azul Bebê', '#96bfd3'],
+      ['C5', 'Rosa Bebê', '#dbbac1'], ['C6', 'Nude', '#b69e92'], ['C7', 'Rosa', '#c5897c'], ['C8', 'Azul Marinho', '#1c4860'],
+      ['C9', 'Chocolate', '#67493a'], ['C10', 'Malbec', '#723f4a'], ['C11', 'Marrom', '#6a4539'], ['C12', 'Pêssego', '#cbac97'],
+      ['C14', 'Rosé', '#d69f96'], ['C15', 'Café', '#86513c'], ['C16', 'Caramelo', '#9a4621'], ['C17', 'Capuccino', '#8f5d40'],
+      ['C18', 'Preto', '#212121'], ['C19', 'Cinza', '#6b6868'], ['C20', 'Vermelho', '#ab1c24'],
+    ],
+    tecido: [
+      ['T1', 'Papaya', '#a96966'], ['T2', 'Café', '#474745'], ['T3', 'Mauve', '#8a8792'], ['T4', 'Bege', '#c7b9a0'],
+      ['T5', 'Eucalipto', '#4a7675'], ['T6', 'Paprice', '#7e2939'], ['T7', 'Pacífico', '#05b2ca'], ['T8', 'Areia', '#c8af9e'],
+      ['T9', 'Marinho', '#062947'], ['T10', 'Mel', '#9a8b83'],
+    ],
+  };
+  const colorOf = (material, code) => COLORS[material].find(c => c[0] === code) || COLORS[material][0];
 
   /* ---------------------------------- utilidades ---------------------------------- */
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
@@ -334,12 +354,14 @@ window.LaserEditor = (() => {
     return item;
   }
   function cleanState(raw) {
-    const state = { v: VERSION, width: 200, height: 200, margin: 5, material: 'courino', ident: '', items: [] };
+    const state = { v: VERSION, width: 200, height: 200, margin: 5, material: 'courino', color: 'C1', model: '', ident: '', items: [] };
     if (!raw || raw.v !== VERSION || !Array.isArray(raw.items)) return state;
     state.width = clamp(raw.width, 10, 1000, 200);
     state.height = clamp(raw.height, 10, 1000, 200);
     state.margin = clamp(raw.margin, 0, 100, 5);
     state.material = raw.material === 'tecido' ? 'tecido' : 'courino';
+    state.color = colorOf(state.material, raw.color)[0];
+    state.model = typeof raw.model === 'string' ? raw.model.slice(0, 40) : '';
     state.ident = typeof raw.ident === 'string' ? raw.ident.slice(0, 60) : '';
     state.items = raw.items.slice(0, MAX_ITEMS).map(cleanItem).filter(Boolean);
     return state;
@@ -353,7 +375,7 @@ window.LaserEditor = (() => {
   }
   const fileSlug = text => normalizeSearch(text).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   function exportName(state) {
-    return ['gravacao', fileSlug(state.ident), state.material, f3(state.width) + 'x' + f3(state.height) + 'mm'].filter(Boolean).join('-') + '.svg';
+    return ['gravacao', fileSlug(state.ident), state.material, (state.color || '').toLowerCase(), f3(state.width) + 'x' + f3(state.height) + 'mm'].filter(Boolean).join('-') + '.svg';
   }
   function buildSvg(state) {
     const paths = [];
@@ -366,7 +388,8 @@ window.LaserEditor = (() => {
         paths.push('<path d="' + d + '" ' + attrs + '/>');
       });
     });
-    const title = 'Gravação a laser · ' + MATERIALS[state.material] + ' · ' + f3(state.width) + '×' + f3(state.height) + ' mm' + (state.ident ? ' · ' + state.ident : '');
+    const cor = colorOf(state.material, state.color);
+    const title = 'Gravação a laser · ' + MATERIALS[state.material] + ' ' + cor[0] + ' ' + cor[1] + ' · ' + f3(state.width) + '×' + f3(state.height) + ' mm' + (state.ident ? ' · ' + state.ident : '');
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<svg xmlns="' + NS + '" width="' + f3(state.width) + 'mm" height="' + f3(state.height) + 'mm" viewBox="0 0 ' + f3(state.width) + ' ' + f3(state.height) + '">\n' +
       '<title>' + esc(title) + '</title>\n<g id="gravacao">\n' + paths.join('\n') + '\n</g>\n</svg>\n';
@@ -442,6 +465,113 @@ window.LaserEditor = (() => {
     return null;
   }
 
+  /* ---------------------------------- mockup ---------------------------------- */
+  // Capa aberta: contracapa à esquerda, dorso no meio, capa à direita, pra o vinco de cada uma ficar SEMPRE
+  // do lado do dorso (pedido do usuário, 27/11/2026). Textura real da cor, com a gravação na capa (no mesmo
+  // jeito do mockup "Nossa história" em Havana que o laboratório já usava). Tudo no navegador.
+  const loadImage = src => new Promise((resolve, reject) => {
+    const im = new Image(); im.onload = () => resolve(im); im.onerror = () => reject(new Error('Não carregou: ' + src)); im.src = src;
+  });
+  // A textura cobre o painel inteiro uma vez só (repetir ou espelhar deixa um desenho de caleidoscópio no
+  // couro). Painel em pé com textura deitada: gira 90°. flip espelha, pra contracapa não sair igual à capa.
+  function drawTexture(c, img, x, y, w, h, flip) {
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const rotate = (w >= h) !== (iw >= ih);
+    const tw = rotate ? ih : iw, th = rotate ? iw : ih;
+    const k = Math.max(w / tw, h / th);
+    c.save();
+    c.imageSmoothingQuality = 'high';
+    c.translate(x + w / 2, y + h / 2);
+    if (flip) c.scale(-1, 1);
+    if (rotate) c.rotate(Math.PI / 2);
+    c.scale(k, k);
+    c.drawImage(img, -iw / 2, -ih / 2);
+    c.restore();
+  }
+  const luminance = hex => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); };
+  async function renderMockup(state, preset, textureBase) {
+    const cor = colorOf(state.material, state.color);
+    const base = textureBase || 'texturas-laser/';
+    let tile = null;
+    try { tile = await loadImage(base + cor[0].toLowerCase() + '.jpg'); } catch (e) { /* fica na cor chapada */ }
+    const artUrl = URL.createObjectURL(new Blob([buildSvg(state)], { type: 'image/svg+xml' }));
+    let art;
+    try { art = await loadImage(artUrl); } finally { URL.revokeObjectURL(artUrl); }
+
+    const W = state.width, H = state.height;
+    const spine = preset && preset.spine ? preset.spine : 15;
+    const hinge = preset && preset.hinge ? Math.min(preset.hinge, W / 4) : 8;
+    const M = 90, G = 70, LABEL = 110, FOOT = 60;
+    const s = Math.min((1800 - 2 * M - 2 * G) / (2 * W + spine), (1250 - M - LABEL - FOOT) / H);
+    const pw = Math.round(W * s), ph = Math.round(H * s), sw = Math.max(16, Math.round(spine * s));
+    const cw = 2 * M + 2 * pw + sw + 2 * G, ch = M + ph + LABEL + FOOT;
+    const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
+    const c = canvas.getContext('2d');
+
+    // fundo claro, levemente mais escuro nas bordas
+    c.fillStyle = '#efe9e0'; c.fillRect(0, 0, cw, ch);
+    const vg = c.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.3, cw / 2, ch / 2, Math.max(cw, ch) * 0.75);
+    vg.addColorStop(0, 'rgba(255,255,255,0.35)'); vg.addColorStop(1, 'rgba(120,100,80,0.12)');
+    c.fillStyle = vg; c.fillRect(0, 0, cw, ch);
+
+    function panel(x, w, kind) {
+      c.save();
+      c.shadowColor = 'rgba(60,42,25,0.35)'; c.shadowBlur = 30; c.shadowOffsetX = 10; c.shadowOffsetY = 14;
+      c.fillStyle = cor[2]; c.fillRect(x, M, w, ph);
+      c.restore();
+      c.save();
+      c.beginPath(); c.rect(x, M, w, ph); c.clip();
+      // a lombada usa uma faixa do meio da mesma textura, na escala da capa
+      if (tile) { if (kind === 'spine') drawTexture(c, tile, x - (pw - w) / 2, M, pw, ph, false); else drawTexture(c, tile, x, M, w, ph, kind === 'back'); }
+      // luz suave de cima à esquerda
+      const lg = c.createLinearGradient(x, M, x + w, M + ph);
+      lg.addColorStop(0, 'rgba(255,255,255,0.10)'); lg.addColorStop(0.55, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(0,0,0,0.10)');
+      c.fillStyle = lg; c.fillRect(x, M, w, ph);
+      if (kind === 'spine') {
+        const sg = c.createLinearGradient(x, 0, x + w, 0);
+        sg.addColorStop(0, 'rgba(0,0,0,0.22)'); sg.addColorStop(0.35, 'rgba(255,255,255,0.08)'); sg.addColorStop(0.65, 'rgba(255,255,255,0.04)'); sg.addColorStop(1, 'rgba(0,0,0,0.22)');
+        c.fillStyle = sg; c.fillRect(x, M, w, ph);
+      } else {
+        // vinco da dobradiça, sempre do lado do dorso (capa: borda esquerda; contracapa: borda direita)
+        const hx = kind === 'front' ? x + hinge * s : x + w - hinge * s;
+        c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(hx - 1.5, M, 3, ph);
+        c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(hx + (kind === 'front' ? 1.5 : -2.5), M, 1, ph);
+      }
+      c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = 1; c.strokeRect(x + 0.5, M + 0.5, w - 1, ph - 1);
+      c.restore();
+    }
+    const xBack = M, xSpine = M + pw + G, xFront = xSpine + sw + G;
+    panel(xBack, pw, 'back'); panel(xSpine, sw, 'spine'); panel(xFront, pw, 'front');
+
+    // gravação: o laser queima o material e deixa a marca escura e levemente afundada
+    const mask = document.createElement('canvas'); mask.width = pw; mask.height = ph;
+    const mg = mask.getContext('2d');
+    mg.drawImage(art, 0, 0, pw, ph);
+    const dark = luminance(cor[2]) < 70;
+    const tint = (color) => { const t = document.createElement('canvas'); t.width = pw; t.height = ph; const tg = t.getContext('2d'); tg.drawImage(mask, 0, 0); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = color; tg.fillRect(0, 0, pw, ph); return t; };
+    const off = Math.max(1, Math.round(ph / 500));
+    c.save();
+    c.globalAlpha = dark ? 0.22 : 0.28; c.drawImage(tint('#ffffff'), xFront, M + off);
+    c.globalAlpha = dark ? 0.92 : 0.86; c.globalCompositeOperation = 'multiply';
+    c.drawImage(tint(state.material === 'tecido' ? '#1b1612' : '#1f140d'), xFront, M);
+    c.restore();
+
+    // legendas
+    c.fillStyle = '#2b2520'; c.textAlign = 'center'; c.textBaseline = 'top';
+    c.font = '500 34px Georgia, "Times New Roman", serif';
+    if ('letterSpacing' in c) c.letterSpacing = '4px';
+    c.fillText('CAPA', xFront + pw / 2, M + ph + 34);
+    c.font = '500 24px Georgia, "Times New Roman", serif';
+    c.fillText('DORSO', xSpine + sw / 2, M + ph + 40);
+    c.font = '500 34px Georgia, "Times New Roman", serif';
+    c.fillText('CONTRACAPA', xBack + pw / 2, M + ph + 34);
+    if ('letterSpacing' in c) c.letterSpacing = '0px';
+    c.font = '400 20px Georgia, "Times New Roman", serif'; c.fillStyle = 'rgba(43,37,32,0.7)';
+    const modelo = preset ? ' · ' + preset.label : ' · ' + f3(W) + ' × ' + f3(H) + ' mm';
+    c.fillText(MATERIALS[state.material] + ' ' + cor[0] + ' ' + cor[1] + modelo + '  ·  As cores podem variar um pouco conforme a tela.', cw / 2, ch - FOOT + 8);
+    return canvas;
+  }
+
   /* ---------------------------------- editor ---------------------------------- */
   async function open(options) {
     await options.api('/api/laser'); // confere a permissão do produto antes de abrir
@@ -462,7 +592,13 @@ window.LaserEditor = (() => {
     const host = document.createElement('div');
     host.id = 'laser-editor'; host.className = 'laser-editor';
     host.setAttribute('role', 'dialog'); host.setAttribute('aria-label', 'Editor de gravação a laser');
-    const presetOptions = (options.presets || []).map((p, i) => '<option value="' + i + '">' + esc(p.label) + ' — ' + p.w + '×' + p.h + ' mm</option>').join('');
+    const presets = options.presets || [];
+    const presetOption = (p, i) => '<option value="' + i + '">' + esc(p.label) + ' — ' + f3(p.w) + '×' + f3(p.h) + ' mm</option>';
+    const presetOptions = Array.from(new Set(presets.map(p => p.group || ''))).map(g => {
+      const opts = presets.map((p, i) => ((p.group || '') === g ? presetOption(p, i) : '')).join('');
+      return g ? '<optgroup label="' + esc(g) + '">' + opts + '</optgroup>' : opts;
+    }).join('');
+    const textureBase = options.textureBase || 'texturas-laser/';
     host.innerHTML =
       '<header class="le-head">' +
         '<button type="button" class="btn ghost" data-close>' + iconHtml('arrowLeft') + ' Voltar</button>' +
@@ -472,21 +608,22 @@ window.LaserEditor = (() => {
         '<button type="button" class="btn" data-redo title="Refazer (Ctrl+Shift+Z)">Refazer</button>' +
         (options.on3D ? '<button type="button" class="btn" data-3d>' + iconHtml('eye') + ' Ver em 3D</button>' : '') +
         '<button type="button" class="btn" data-png>' + (options.onApprove ? iconHtml('download') + ' Baixar mockup' : 'Prévia PNG') + '</button>' +
-        (options.onApprove ? '' :
-        '<select data-format class="le-format" aria-label="Formato do arquivo" title="SVG: abre em qualquer programa. AI: arquivo do Illustrator (PDF-compatível), pronto pra mandar pra máquina.">' +
-          '<option value="svg">SVG</option><option value="ai">AI (Illustrator)</option></select>') +
-        '<button type="button" class="btn primary" data-export>' + (options.onApprove ? esc(options.exportLabel || 'Aprovar') : iconHtml('download') + ' Exportar') + '</button>' +
+        (options.onApprove ? '' : '<button type="button" class="btn" data-mockup title="Contracapa, dorso e capa na cor escolhida, com a gravação">' + iconHtml('image') + ' Mockup</button>') +
+        '<select data-format class="le-format" aria-label="Formato do arquivo"' + (options.onApprove ? ' hidden' : '') + ' title="SVG: abre em qualquer programa. AI: arquivo do Illustrator (PDF-compatível), pronto pra mandar pra máquina.">' +
+          '<option value="svg">SVG</option><option value="ai">AI (Illustrator)</option></select>' +
+        '<button type="button" class="btn primary" data-export>' + (options.onApprove ? '' : iconHtml('download')) + ' ' + esc(options.exportLabel || 'Exportar') + '</button>' +
       '</header>' +
       '<div class="le-body">' +
         '<aside class="le-side">' +
           '<section><h2>Área de gravação</h2>' +
-            '<div class="le-field"><label for="le-preset">Medida da capa</label><select id="le-preset" data-preset><option value="">Personalizada</option>' + presetOptions + '</select></div>' +
+            '<div class="le-field"><label for="le-preset">Modelo do álbum</label><select id="le-preset" data-preset><option value="">Medida personalizada</option>' + presetOptions + '</select></div>' +
             '<div class="le-row"><div class="le-field"><label for="le-w">Largura (mm)</label><input id="le-w" data-width type="number" min="10" max="1000" step="0.1"></div>' +
             '<div class="le-field"><label for="le-h">Altura (mm)</label><input id="le-h" data-height type="number" min="10" max="1000" step="0.1"></div></div>' +
             '<div class="le-row"><div class="le-field"><label for="le-m">Margem (mm)</label><input id="le-m" data-margin type="number" min="0" max="100" step="0.5"></div>' +
             '<div class="le-field"' + (options.semMaterial ? ' hidden' : '') + '><label for="le-mat">Material</label><select id="le-mat" data-material><option value="courino">Courino</option><option value="tecido">Tecido</option></select></div></div>' +
+            '<div class="le-field"' + (options.semMaterial ? ' hidden' : '') + '><label for="le-cor">Cor</label><div class="le-color"><span class="le-swatch" data-swatch aria-hidden="true"></span><select id="le-cor" data-color></select></div></div>' +
             '<div class="le-field"' + (options.semIdent ? ' hidden' : '') + '><label for="le-id">Pedido / identificação</label><input id="le-id" data-ident type="text" maxlength="60" placeholder="Ex.: 48213 Eduardo e Thais"></div>' +
-            '<p class="le-hint">Informe a área útil da capa pronta. A margem é só uma guia: elementos fora dela ficam em amarelo.</p>' +
+            '<p class="le-hint">A área é a capa da frente fechada. A margem é só uma guia: elementos fora dela ficam em amarelo. Com um modelo de álbum escolhido, a linha laranja à esquerda marca o vinco do dorso.</p>' +
           '</section>' +
           '<section><h2>Adicionar</h2>' +
             '<div class="le-add"><button type="button" class="btn" data-add-text>' + iconHtml('type') + ' Texto</button>' +
@@ -504,7 +641,8 @@ window.LaserEditor = (() => {
         '</main>' +
         '<aside class="le-props" data-props></aside>' +
       '</div>' +
-      '<div class="le-picker" data-picker hidden></div>';
+      '<div class="le-picker" data-picker hidden></div>' +
+      '<div class="le-picker le-mock" data-mock hidden></div>';
     document.body.append(host);
 
     const q = s => host.querySelector(s);
@@ -680,6 +818,11 @@ window.LaserEditor = (() => {
       if (state.margin > 0 && state.margin * 2 < Math.min(width, height)) {
         svg.append(svgEl('rect', { x: state.margin, y: state.margin, width: width - 2 * state.margin, height: height - 2 * state.margin, class: 'le-margin' }));
       }
+      // vinco da capa (lado da lombada, à esquerda): só guia, pra não gravar em cima da dobra
+      const hingePreset = presets[currentPresetIndex()];
+      if (hingePreset && hingePreset.hinge > 0 && hingePreset.hinge < width / 2) {
+        svg.append(svgEl('line', { x1: hingePreset.hinge, y1: 0, x2: hingePreset.hinge, y2: height, class: 'le-hinge' }));
+      }
       svg.append(svgEl('line', { x1: width / 2, y1: 0, x2: width / 2, y2: height, class: 'le-center' }));
       svg.append(svgEl('line', { x1: 0, y1: height / 2, x2: width, y2: height / 2, class: 'le-center' }));
       state.items.forEach(item => svg.append(itemNode(item)));
@@ -779,13 +922,27 @@ window.LaserEditor = (() => {
       const el = q(selector);
       if (el && document.activeElement !== el) el.value = value;
     }
+    // O modelo escolhido vale enquanto a área tiver a medida dele; sem nome salvo (rascunho antigo), acha pela medida.
+    function currentPresetIndex() {
+      const fits = p => Math.abs(p.w - state.width) < 0.01 && Math.abs(p.h - state.height) < 0.01;
+      const byKey = presets.findIndex(p => p.key && p.key === state.model && fits(p));
+      return byKey >= 0 ? byKey : presets.findIndex(fits);
+    }
     function syncPanels() {
       const item = sel();
       setIfIdle('[data-width]', state.width); setIfIdle('[data-height]', state.height); setIfIdle('[data-margin]', state.margin);
       setIfIdle('[data-ident]', state.ident); q('[data-material]').value = state.material;
-      const presetIndex = (options.presets || []).findIndex(p => Math.abs(p.w - state.width) < 0.01 && Math.abs(p.h - state.height) < 0.01);
+      const colorSel = q('[data-color]');
+      if (colorSel.dataset.forMaterial !== state.material) {
+        colorSel.dataset.forMaterial = state.material;
+        colorSel.innerHTML = COLORS[state.material].map(c => '<option value="' + c[0] + '">' + c[0] + ' · ' + esc(c[1]) + '</option>').join('');
+      }
+      colorSel.value = state.color;
+      const cor = colorOf(state.material, state.color);
+      q('[data-swatch]').style.background = cor[2] + ' url("' + textureBase + cor[0].toLowerCase() + '.jpg") center/cover';
+      const presetIndex = currentPresetIndex();
       q('[data-preset]').value = presetIndex >= 0 ? String(presetIndex) : '';
-      q('[data-sub]').textContent = MATERIALS[state.material] + ' · ' + f3(state.width) + ' × ' + f3(state.height) + ' mm';
+      q('[data-sub]').textContent = MATERIALS[state.material] + ' ' + cor[1] + ' · ' + f3(state.width) + ' × ' + f3(state.height) + ' mm';
       q('[data-dims]').textContent = 'Área: ' + f3(state.width) + ' × ' + f3(state.height) + ' mm' + (state.margin ? ' · margem ' + f3(state.margin) + ' mm' : '');
       q('[data-undo]').disabled = historyIndex <= 0; q('[data-redo]').disabled = historyIndex >= history.length - 1;
       q('[data-zoom-label]').textContent = Math.round(zoom * 100) + '%';
@@ -910,6 +1067,7 @@ window.LaserEditor = (() => {
 
     /* ---- teclado ---- */
     listen(document, 'keydown', e => {
+      if (document.body.contains(host) && !q('[data-mock]').hidden) { if (e.key === 'Escape') { const b = q('[data-mclose]'); if (b) b.click(); } return; }
       if (!document.body.contains(host) || !q('[data-picker]').hidden) { if (e.key === 'Escape' && !q('[data-picker]').hidden) { q('[data-picker]').hidden = true; q('[data-picker]').replaceChildren(); } return; }
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
       const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
@@ -944,6 +1102,7 @@ window.LaserEditor = (() => {
       if (btn('data-export')) return busy(btn('data-export'), exportSvg);
       if (btn('data-png')) return busy(btn('data-png'), exportPng);
       if (btn('data-3d')) return busy(btn('data-3d'), async () => { await options.on3D(buildSvg(state), state); });
+      if (btn('data-mockup')) return busy(btn('data-mockup'), openMockup);
       if (btn('data-clear')) {
         if (!state.items.length) return;
         if (await confirmAsk('Remover todos os elementos desta arte? Dá pra desfazer logo em seguida.', { title: 'Limpar arte', confirmLabel: 'Limpar', danger: true })) { state.items = []; selectedId = null; commit(); }
@@ -988,11 +1147,12 @@ window.LaserEditor = (() => {
     host.addEventListener('change', e => {
       const t = e.target, item = sel();
       if (t.matches('[data-preset]')) {
-        if (t.value === '') return; // "Personalizada": mantém as medidas digitadas
-        const p = (options.presets || [])[+t.value];
-        if (p) { state.width = p.w; state.height = p.h; commit(); }
+        if (t.value === '') { state.model = ''; commit(); return; } // "Personalizada": mantém as medidas digitadas
+        const p = presets[+t.value];
+        if (p) { state.width = p.w; state.height = p.h; state.model = p.key || ''; commit(); }
         return;
       }
+      if (t.matches('[data-color]')) { state.color = colorOf(state.material, t.value)[0]; commit(); return; }
       for (const field of ['width', 'height']) {
         if (t.matches('[data-' + field + ']')) {
           const v = +t.value;
@@ -1001,7 +1161,11 @@ window.LaserEditor = (() => {
         }
       }
       if (t.matches('[data-margin]')) { state.margin = clamp(t.value, 0, 100, 0); commit(); return; }
-      if (t.matches('[data-material]')) { state.material = t.value === 'tecido' ? 'tecido' : 'courino'; commit(); return; }
+      if (t.matches('[data-material]')) {
+        state.material = t.value === 'tecido' ? 'tecido' : 'courino';
+        state.color = colorOf(state.material, state.color)[0]; // cor de outro material volta pra primeira da lista
+        commit(); return;
+      }
       if (t.matches('[data-ident]')) { state.ident = t.value.slice(0, 60); commit(); return; }
       if (t.matches('[data-upload]')) {
         const file = t.files[0]; t.value = '';
@@ -1077,11 +1241,37 @@ window.LaserEditor = (() => {
       } finally { URL.revokeObjectURL(url); }
     }
 
+    async function openMockup() {
+      checkBeforeExport();
+      setStatus('Montando o mockup…');
+      const idx = currentPresetIndex();
+      const preset = idx >= 0 ? presets[idx] : null;
+      const canvas = await renderMockup(state, preset, textureBase);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      const url = URL.createObjectURL(blob);
+      const cor = colorOf(state.material, state.color);
+      const name = exportName(state).replace(/\.svg$/, '-mockup.jpg');
+      const box = q('[data-mock]');
+      box.hidden = false;
+      box.innerHTML = '<div class="le-picker-box le-mock-box" role="dialog" aria-label="Mockup da gravação"><header><strong>Mockup · ' + esc(MATERIALS[state.material] + ' ' + cor[0] + ' ' + cor[1]) +
+        (preset ? ' · ' + esc(preset.label) : '') + '</strong><span class="le-spacer"></span>' +
+        '<button type="button" class="btn primary" data-mdown>' + iconHtml('download') + ' Baixar JPG</button>' +
+        '<button type="button" class="btn ghost" data-mclose aria-label="Fechar">' + iconHtml('x') + '</button></header>' +
+        '<div class="le-mock-img"><img alt="Mockup: contracapa, dorso e capa com a gravação" src="' + url + '"></div>' +
+        (preset ? '' : '<p class="le-hint">Sem modelo de álbum escolhido: o dorso aparece com 15 mm. Escolha o modelo em "Área de gravação" pra ficar na medida certa.</p>') +
+        '</div>';
+      const close = () => { box.hidden = true; box.replaceChildren(); URL.revokeObjectURL(url); };
+      box.querySelector('[data-mclose]').addEventListener('click', close);
+      box.addEventListener('click', e => { if (e.target === box) close(); });
+      box.querySelector('[data-mdown]').addEventListener('click', () => { downloadBlob(blob, name); toast('Mockup baixado.', 'success'); });
+      setStatus('');
+    }
+
     // arrancada
     commit();
     if (!fonts.length) setStatus('Nenhuma fonte carregada ainda — tente de novo em instantes.', 'warn');
     new ResizeObserver(() => { if (document.body.contains(host) && !drag) render(); }).observe(q('[data-stage]'));
   }
 
-  return { open, hasDraft, sanitizeIcon, buildSvg, buildPdfAi, flattenItems, itemAABB, itemIssue, cleanState, parsePathData };
+  return { open, hasDraft, sanitizeIcon, buildSvg, renderMockup, COLORS, buildPdfAi, flattenItems, itemAABB, itemIssue, cleanState, parsePathData };
 })();
