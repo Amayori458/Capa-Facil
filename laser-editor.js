@@ -454,7 +454,7 @@ window.LaserEditor = (() => {
     const abort = new AbortController();
     const listen = (target, type, fn, opts) => target.addEventListener(type, fn, Object.assign({ signal: abort.signal }, opts));
 
-    let state = loadDraft(options.user);
+    let state = options.state ? cleanState(options.state) : loadDraft(options.user);
     let selectedId = null, history = [], historyIndex = -1, zoom = 1, guides = [], drag = null;
     const textJobs = new Map(); // id -> número da última requisição (descarta respostas antigas)
     const sel = () => state.items.find(i => i.id === selectedId) || null;
@@ -470,10 +470,12 @@ window.LaserEditor = (() => {
         '<span class="le-sub" data-sub></span>' +
         '<button type="button" class="btn" data-undo title="Desfazer (Ctrl+Z)">Desfazer</button>' +
         '<button type="button" class="btn" data-redo title="Refazer (Ctrl+Shift+Z)">Refazer</button>' +
-        '<button type="button" class="btn" data-png>Prévia PNG</button>' +
+        (options.on3D ? '<button type="button" class="btn" data-3d>' + iconHtml('eye') + ' Ver em 3D</button>' : '') +
+        '<button type="button" class="btn" data-png>' + (options.onApprove ? iconHtml('download') + ' Baixar mockup' : 'Prévia PNG') + '</button>' +
+        (options.onApprove ? '' :
         '<select data-format class="le-format" aria-label="Formato do arquivo" title="SVG: abre em qualquer programa. AI: arquivo do Illustrator (PDF-compatível), pronto pra mandar pra máquina.">' +
-          '<option value="svg">SVG</option><option value="ai">AI (Illustrator)</option></select>' +
-        '<button type="button" class="btn primary" data-export>' + iconHtml('download') + ' Exportar</button>' +
+          '<option value="svg">SVG</option><option value="ai">AI (Illustrator)</option></select>') +
+        '<button type="button" class="btn primary" data-export>' + (options.onApprove ? esc(options.exportLabel || 'Aprovar') : iconHtml('download') + ' Exportar') + '</button>' +
       '</header>' +
       '<div class="le-body">' +
         '<aside class="le-side">' +
@@ -482,8 +484,8 @@ window.LaserEditor = (() => {
             '<div class="le-row"><div class="le-field"><label for="le-w">Largura (mm)</label><input id="le-w" data-width type="number" min="10" max="1000" step="0.1"></div>' +
             '<div class="le-field"><label for="le-h">Altura (mm)</label><input id="le-h" data-height type="number" min="10" max="1000" step="0.1"></div></div>' +
             '<div class="le-row"><div class="le-field"><label for="le-m">Margem (mm)</label><input id="le-m" data-margin type="number" min="0" max="100" step="0.5"></div>' +
-            '<div class="le-field"><label for="le-mat">Material</label><select id="le-mat" data-material><option value="courino">Courino</option><option value="tecido">Tecido</option></select></div></div>' +
-            '<div class="le-field"><label for="le-id">Pedido / identificação</label><input id="le-id" data-ident type="text" maxlength="60" placeholder="Ex.: 48213 Eduardo e Thais"></div>' +
+            '<div class="le-field"' + (options.semMaterial ? ' hidden' : '') + '><label for="le-mat">Material</label><select id="le-mat" data-material><option value="courino">Courino</option><option value="tecido">Tecido</option></select></div></div>' +
+            '<div class="le-field"' + (options.semIdent ? ' hidden' : '') + '><label for="le-id">Pedido / identificação</label><input id="le-id" data-ident type="text" maxlength="60" placeholder="Ex.: 48213 Eduardo e Thais"></div>' +
             '<p class="le-hint">Informe a área útil da capa pronta. A margem é só uma guia: elementos fora dela ficam em amarelo.</p>' +
           '</section>' +
           '<section><h2>Adicionar</h2>' +
@@ -513,6 +515,7 @@ window.LaserEditor = (() => {
 
     /* ---- persistência e histórico ---- */
     function save() {
+      if (options.onSave) { try { options.onSave(state); } catch (e) {} }
       try { localStorage.setItem(draftKey(options.user), JSON.stringify(state)); }
       catch (e) { setStatus('Não deu pra salvar o rascunho neste navegador. Exporte a arte antes de sair.', 'error'); }
     }
@@ -924,7 +927,7 @@ window.LaserEditor = (() => {
     /* ---- controles ---- */
     const busy = async (button, job) => {
       if (button) button.disabled = true;
-      try { await job(); } catch (err) { setStatus(err.message, 'error'); } finally { if (button) button.disabled = false; }
+      try { await job(); } catch (err) { setStatus(err.message, 'error'); if (options.onApprove) toast(err.message || 'Não deu certo. Tente de novo.', 'error'); } finally { if (button) button.disabled = false; }
     };
     host.addEventListener('click', async e => {
       const t = e.target;
@@ -940,6 +943,7 @@ window.LaserEditor = (() => {
       if (btn('data-add-icon')) return openIconPicker();
       if (btn('data-export')) return busy(btn('data-export'), exportSvg);
       if (btn('data-png')) return busy(btn('data-png'), exportPng);
+      if (btn('data-3d')) return busy(btn('data-3d'), async () => { await options.on3D(buildSvg(state), state); });
       if (btn('data-clear')) {
         if (!state.items.length) return;
         if (await confirmAsk('Remover todos os elementos desta arte? Dá pra desfazer logo em seguida.', { title: 'Limpar arte', confirmLabel: 'Limpar', danger: true })) { state.items = []; selectedId = null; commit(); }
@@ -1035,6 +1039,7 @@ window.LaserEditor = (() => {
     async function exportSvg() {
       await options.api('/api/laser'); // confirma que a conta ainda tem o produto liberado
       checkBeforeExport();
+      if (options.onApprove) { setStatus('Gerando a arte…'); await options.onApprove(buildSvg(state), await previaPng(), state); return; }
       const format = q('[data-format]').value;
       const name = exportName(state);
       if (format === 'ai') downloadBlob(new Blob([buildPdfAi(state)], { type: 'application/illustrator' }), name.replace(/\.svg$/, '.ai'));
@@ -1043,6 +1048,17 @@ window.LaserEditor = (() => {
       const warn = state.items.filter(i => itemIssue(state, i) === 'warn').length;
       setStatus(label + ' exportado, só com curvas pretas, no tamanho da área.' + (warn ? ' Atenção: ' + warn + ' elemento(s) ficaram fora da margem.' : ''), warn ? 'warn' : 'ok');
       toast(label + ' exportado.', 'success');
+    }
+    async function previaPng() {
+      const pxPerMmOut = Math.min(300 / 25.4, 4000 / Math.max(state.width, state.height));
+      const w = Math.round(state.width * pxPerMmOut), h = Math.round(state.height * pxPerMmOut);
+      const url = URL.createObjectURL(new Blob([buildSvg(state)], { type: 'image/svg+xml' }));
+      try {
+        const img = await new Promise((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => reject(new Error('Não foi possível gerar a prévia.')); im.src = url; });
+        const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+        const c = canvas.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.drawImage(img, 0, 0, w, h);
+        return await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      } finally { URL.revokeObjectURL(url); }
     }
     async function exportPng() {
       checkBeforeExport();

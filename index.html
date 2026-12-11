@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Construtor de Capas</title>
+<title>Montar a capa · Amor por Fotos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Roboto+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@400;500;600&family=Playfair+Display:wght@500;700&family=Cormorant+Garamond:wght@500;600&family=Bebas+Neue&family=Caveat:wght@500;600&family=Poetsen+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Roboto+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@400;500;600&family=Playfair+Display:wght@500;700&family=Cormorant+Garamond:wght@500;600&family=Bebas+Neue&family=Caveat:wght@500;600&family=Philosopher:wght@400;700&family=Poetsen+One&display=swap" rel="stylesheet">
 <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 <style>
   :root{
@@ -226,6 +226,38 @@
   .zoom-controls .pct{ min-width:42px; text-align:center; font-size:12.5px; }
 
   .editor-body{ flex:1; display:grid; grid-template-columns:250px 1fr 230px; min-height:0; }
+  /* celular: a capa em cima, com a largura toda; o passo a passo e as propriedades embaixo, rolando */
+  @media (max-width:760px){
+    .editor-top{ gap:8px; padding:8px 10px; }
+    .editor-body, .editor-body.panels-hidden{ grid-template-columns:minmax(0,1fr); grid-template-rows:auto; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+    .editor-body > .canvas-area{ order:-1; height:46vh; min-height:240px; border-bottom:1px solid var(--border); }
+    .editor-body > aside.panel{ border-left:0; border-right:0; overflow:visible; min-height:auto; }
+    .editor-body.panels-hidden > aside.panel{ display:flex; }
+    #guided-panel{ overflow:visible; }
+    .guided-step-body{ overflow:visible; }
+  }
+  /* celular deitado: barra de cima enxuta e painéis estreitos, para a capa ganhar espaço */
+  @media (max-height:500px) and (orientation:landscape){
+    .editor-top{ gap:6px; padding:4px 8px; flex-wrap:nowrap; overflow-x:auto; }
+    .editor-top .brand-mark, .editor-top .loja-logo, #field-toggle-guides{ display:none; }
+    .editor-top #chip-gabarito{ display:none; }
+    .editor-top #btn-export{ white-space:nowrap; flex:none; }
+    .editor-body{ grid-template-columns:210px 1fr 190px; }
+    .editor-body:has(> #props-panel[hidden]){ grid-template-columns:210px 1fr; }
+    .panel-section{ padding:10px 12px; }
+    .guided-progress{ padding:8px 12px 6px; }
+    .guided-step-body{ padding:8px 12px 12px; gap:8px; }
+    .guided-step-nav{ padding:8px 12px; }
+  }
+  /* celular em pé no editor: pede para girar (a capa é bem mais larga que alta) */
+  .girar-celular{ position:fixed; inset:0; z-index:300; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:32px 28px; text-align:center; background:var(--surface); }
+  .girar-celular[hidden]{ display:none; }
+  .girar-celular svg{ width:76px; height:76px; stroke:var(--accent); fill:none; stroke-width:1.6; animation:girarCel 2.4s ease-in-out infinite; }
+  .girar-celular b{ font-size:20px; }
+  .girar-celular p{ margin:0; color:var(--ink-muted); font-size:14.5px; line-height:1.45; max-width:300px; }
+  .girar-celular .btn{ min-width:220px; justify-content:center; padding:11px 16px; font-size:15px; }
+  @keyframes girarCel{ 0%,25%{ transform:rotate(0); } 55%,100%{ transform:rotate(-90deg); } }
+  @media (prefers-reduced-motion:reduce){ .girar-celular svg{ animation:none; } }
 
   .align-shortcuts{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
   .align-shortcuts button{ font-size:15px; padding:6px 0; }
@@ -861,9 +893,18 @@
     .icon, .stagger-item, .skeleton::after, .cover-loader .cl-photo, .btn.is-loading::after{ animation:none !important; }
   }
 
+/* modo loja: janela do álbum em 3D */
+.loja-3d { position: fixed; inset: 0; z-index: 9999; background: rgba(20,14,10,.55); display: grid; place-items: center; padding: 16px; }
+.loja-3d-caixa { width: min(900px, 100%); height: min(680px, 100%); background: #fff; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.loja-3d-topo { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #eee; color: #3a2a20; }
+.loja-3d-topo span { font-size: 13px; opacity: .7; margin-right: auto; }
+.loja-3d-caixa iframe { flex: 1; width: 100%; border: 0; }
+@media (max-width: 600px) { .loja-3d { padding: 0; } .loja-3d-caixa { border-radius: 0; height: 100%; } }
 </style>
-<link rel="stylesheet" href="/laser-editor.css">
-<script src="/laser-editor.js"></script>
+<link rel="stylesheet" href="/capa-facil/laser-editor.css">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/capa-facil/loja.css">
+<script src="/capa-facil/laser-editor.js"></script>
 </head>
 <body>
 
@@ -876,6 +917,13 @@
 
 <div id="app">
   <div class="toast" id="toast"><span class="toast-icon" id="toast-icon"></span><span id="toast-msg"></span></div>
+  <div class="girar-celular" id="girar-celular" hidden role="dialog" aria-labelledby="girar-titulo">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="15" y="5" width="18" height="38" rx="3"/><path d="M21 38h6"/></svg>
+    <b id="girar-titulo">Vire o celular</b>
+    <p>A capa é larga: com o celular deitado ela aparece bem maior e fica mais fácil de montar.</p>
+    <button type="button" class="btn primary" id="btn-girar" hidden>Girar a tela</button>
+    <button type="button" class="btn ghost" id="btn-girar-depois">Continuar com o celular em pé</button>
+  </div>
 
   <!-- ===================== SCREEN 0 — LOGIN ===================== -->
   <section class="screen" id="screen-login">
@@ -966,6 +1014,8 @@
       <div class="top-spacer"></div>
       <button class="chip status ok" id="validation-chip"><span class="dot"></span><span id="validation-label">Verificando…</span></button>
       <button class="btn ghost" id="btn-save-template" hidden>Salvar como modelo</button>
+      <button class="btn" id="btn-ver-3d" data-tooltip="Mostra o álbum pronto em 3D, para girar e ver de todos os lados" hidden>Ver em 3D</button>
+      <button class="btn" id="btn-baixar-mockup" data-tooltip="Baixa a imagem de como a capa vai ficar" hidden>Baixar mockup</button>
       <button class="btn primary" id="btn-export">Exportar JPEG</button>
       <button class="btn primary" id="btn-submit-approval" hidden>Enviar para aprovação</button>
     </header>
@@ -1123,6 +1173,294 @@
 <script>
 (function(){
 "use strict";
+
+/* ============================== MODO LOJA (loja-amor-por-fotos) ==============================
+   Mesmo Capa-Facil, aberto pela loja em /capa-facil?projeto=<id>: sem login (a sessão é o cookie da
+   loja), gabarito fixo pelo produto comprado, rascunho salvo no projeto da loja e, ao aprovar, a arte
+   300 DPI vai para o bucket de produção e o álbum entra no carrinho. Tudo que é "loja" passa por aqui. */
+const LOJA = new URLSearchParams(location.search).get('projeto') || null;
+if (LOJA) { document.documentElement.setAttribute('data-theme', 'light'); document.documentElement.classList.add('loja'); }
+// ?projeto=demo&gabarito=<id> só em localhost: abre o editor sem conta, sem salvar (para testar o layout).
+const LOJA_DEMO = LOJA === 'demo' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+let lojaInfo = null;          // { voltar, whatsapp, versao, nome }
+let lojaSalvarTimer = null;
+let lojaUltimoSalvo = '';
+function lojaDocumento(){
+  return {
+    gabaritoId: gabarito.id, formato: 'capa-facil',
+    layers: layers.map(l => { const c = Object.assign({}, l); delete c._img; return c; }),
+    background, pedido, coverMode, guidedMode, guidedStep,
+  };
+}
+async function lojaSalvarAgora(){
+  if (!LOJA || !gabarito || LOJA_DEMO) return;
+  const doc = lojaDocumento();
+  const json = JSON.stringify(doc);
+  if (json === lojaUltimoSalvo) return;
+  const res = await fetch('/api/capa/projeto', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: LOJA, documento: doc }) });
+  if (res.status === 401) { location.href = '/entrar?volta=' + encodeURIComponent('/montar/' + LOJA); return; }
+  if (!res.ok) {
+    // o servidor respondeu (não é falta de conexão): mostra o motivo, para o cliente (e a equipe) saber o que fazer
+    let motivo = ''; try { motivo = (await res.json()).erro || ''; } catch (e) {}
+    const err = new Error(motivo || ('erro ' + res.status)); err.servidor = true; throw err;
+  }
+  lojaUltimoSalvo = json;
+}
+function lojaSalvar(){
+  if (!LOJA) return;
+  clearTimeout(lojaSalvarTimer);
+  lojaSalvarTimer = setTimeout(() => { lojaSalvarAgora().catch((e) => showToast(e && e.servidor ? 'O rascunho não foi salvo: ' + e.message + '. Se continuar, chame a gente no WhatsApp.' : 'Sem conexão: o rascunho ficou só neste navegador.', 'error')); }, 1500);
+}
+function drawGuiasLoja(c, scaleFn){
+  // Para o cliente: só o que importa — a borda que dobra para dentro (não aparece no álbum) fica escurecida.
+  const g = gabarito, safe = safeAreaRect(g);
+  c.save();
+  c.fillStyle = 'rgba(0,0,0,0.28)';
+  c.beginPath();
+  c.rect(0, 0, scaleFn(g.w), scaleFn(g.h));
+  c.rect(scaleFn(safe.x), scaleFn(safe.y), scaleFn(safe.w), scaleFn(safe.h));
+  c.fill('evenodd');
+  const pxRatio = WORK / (CSS_PX_PER_MM * zoom);
+  c.setLineDash([6 * pxRatio, 4 * pxRatio]); c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 1.4 * pxRatio;
+  c.strokeRect(scaleFn(safe.x), scaleFn(safe.y), scaleFn(safe.w), scaleFn(safe.h));
+  c.restore();
+}
+function lojaVoltar(){ location.href = (lojaInfo && lojaInfo.voltar) || '/'; }
+async function lojaAprovar(){
+  if (issues.some(i => i.level === 'error')) { showToast('Corrija os problemas bloqueantes antes de aprovar.'); return; }
+  const btns = [document.getElementById('btn-export'), document.getElementById('guided-finish-order')].filter(Boolean);
+  btns.forEach(b => setBtnLoading(b, true, 'Gerando a arte…'));
+  try {
+    clearTimeout(lojaSalvarTimer);
+    await lojaSalvarAgora();
+    const canvas = renderExportCanvas();
+    const arte = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.92));
+    const previa = await (await fetch(mockupToDataUrl())).blob();
+    const prep = await fetch('/api/capa/aprovar/preparar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: LOJA }) });
+    const alvo = await prep.json().catch(() => null);
+    if (!prep.ok || !alvo) throw new Error((alvo && alvo.erro) || 'não conseguimos preparar o envio');
+    const subir = async (url, blob) => {
+      const r = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: blob });
+      if (!r.ok) throw new Error('não conseguimos enviar a arte (' + r.status + ')');
+    };
+    await subir(alvo.arte, arte);
+    await subir(alvo.previa, previa);
+    const fim = await fetch('/api/capa/aprovar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: LOJA, largura: canvas.width, altura: canvas.height, issues }) });
+    const r = await fim.json().catch(() => null);
+    if (!fim.ok) throw new Error((r && r.erro) || 'não conseguimos aprovar a capa');
+    localStorage.removeItem(draftKey(gabarito.id));
+    const doPedido = lojaInfo && lojaInfo.voltar && lojaInfo.voltar.indexOf('/painel/pedido/') === 0;
+    showToast(doPedido ? 'Capa ajustada! A arte nova vai para a produção…' : 'Capa aprovada! Levando para o carrinho…', 'success');
+    location.href = doPedido ? lojaInfo.voltar : '/montar/' + LOJA;
+  } catch (err) {
+    showToast(err.message, 'error');
+    btns.forEach(b => setBtnLoading(b, false));
+  }
+}
+// O cliente baixa a imagem de como a capa vai ficar (a mesma prévia que vai junto com o pedido), para guardar ou mostrar a alguém.
+async function lojaBaixarMockup(e){
+  if (!gabarito) return;
+  const btn = e && e.currentTarget;
+  if (btn) setBtnLoading(btn, true, 'Gerando…');
+  try {
+    await new Promise(r => setTimeout(r, 30));   // deixa o botão mostrar "Gerando…" antes do desenho, que trava a tela por um instante
+    const canvas = renderSimpleMockupCanvas(Math.min(6, 4200 / gabarito.w));
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.92));
+    if (!blob) throw new Error('não conseguimos gerar a imagem');
+    const nome = 'mockup-' + String(gabarito.label || 'capa').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() + '.jpg';
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast('Mockup baixado. Ele mostra só a parte que aparece no álbum pronto.', 'success');
+  } catch (err) {
+    showToast('Não deu para baixar o mockup: ' + err.message, 'error');
+  } finally {
+    if (btn) setBtnLoading(btn, false);
+  }
+}
+// Álbum em 3D com a capa montada: corta a arte nos painéis que aparecem no álbum pronto (contracapa, lombada
+// e capa, sem a faixa que dobra) e manda para /capa-3d, aberta numa janela por cima do editor. Nada é enviado ao servidor.
+function lojaTem3D(){ return !!gabarito && gabarito.product !== 'caixa'; }
+async function lojaVer3D(e){
+  if (!lojaTem3D()) return;
+  const btn = e && e.currentTarget;
+  if (btn) setBtnLoading(btn, true, 'Preparando…');
+  try {
+    await new Promise(r => setTimeout(r, 30));
+    const g = gabarito;
+    const SCALE = Math.min(6, 4000 / g.w);   // px por mm
+    const c = document.createElement('canvas');
+    c.width = Math.round(g.w * SCALE); c.height = Math.round(g.h * SCALE);
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    drawSceneLayers(ctx, v => v * SCALE, c.width, c.height);
+    const safe = safeAreaRect(g);
+    const spineLeft = (g.w - g.spine) / 2, spineRight = spineLeft + g.spine;
+    const corte = async (x0, x1) => {
+      const k = document.createElement('canvas');
+      k.width = Math.max(1, Math.round((x1 - x0) * SCALE)); k.height = Math.round(safe.h * SCALE);
+      k.getContext('2d').drawImage(c, Math.round(x0 * SCALE), Math.round(safe.y * SCALE), k.width, k.height, 0, 0, k.width, k.height);
+      return new Promise(res => k.toBlob(res, 'image/jpeg', 0.9));
+    };
+    const msg = g.single
+      ? { frente: await corte(safe.x, safe.x + safe.w), tras: null, lombada: null, larguraCm: safe.w / 10, alturaCm: safe.h / 10, lombadaCm: 1.5 }
+      : { frente: await corte(spineRight, safe.x + safe.w), tras: await corte(safe.x, spineLeft), lombada: await corte(spineLeft, spineRight),
+          larguraCm: (safe.x + safe.w - spineRight) / 10, alturaCm: safe.h / 10, lombadaCm: g.spine / 10 };
+    if (!msg.frente) throw new Error('não conseguimos gerar a imagem');
+    lojaAbrir3D(Object.assign({ tipo: 'apf-capa-3d', material: 'capa', nome: 'Sua capa em 3D' + (g.label ? ' · ' + g.label : '') }, msg));
+  } catch (err) {
+    showToast('Não deu para mostrar em 3D: ' + err.message, 'error');
+  } finally {
+    if (btn) setBtnLoading(btn, false);
+  }
+}
+// Fora da loja (Capa Fácil): os mesmos botões Ver em 3D e Baixar mockup no topo do editor.
+function mostrarBotoes3DMockup(g){
+  const bm = document.getElementById('btn-baixar-mockup'), b3 = document.getElementById('btn-ver-3d');
+  if (!bm || !b3) return;
+  if (!bm.dataset.ligado) { bm.dataset.ligado = '1'; bm.innerHTML = icon('download') + ' Baixar mockup'; bm.addEventListener('click', lojaBaixarMockup); }
+  if (!b3.dataset.ligado) { b3.dataset.ligado = '1'; b3.innerHTML = icon('eye') + ' Ver em 3D'; b3.addEventListener('click', lojaVer3D); }
+  bm.hidden = false;
+  b3.hidden = g.product === 'caixa';
+}
+function lojaAbrir3D(msg){
+  const fundo = document.createElement('div');
+  fundo.className = 'loja-3d';
+  fundo.innerHTML = '<div class="loja-3d-caixa" role="dialog" aria-modal="true" aria-label="Sua capa em 3D">' +
+    '<div class="loja-3d-topo"><b>Seu álbum em 3D</b><span>Arraste para girar</span><button class="btn ghost small" type="button">Fechar</button></div>' +
+    '<iframe src="' + (LOJA ? '/capa-3d' : '/capa-3d.html') + '" title="Sua capa em 3D" allow="xr-spatial-tracking; fullscreen"></iframe></div>';
+  const fechar = () => { window.removeEventListener('message', pronto); document.removeEventListener('keydown', esc); fundo.remove(); };
+  const esc = ev => { if (ev.key === 'Escape') fechar(); };
+  const frame = fundo.querySelector('iframe');
+  const pronto = ev => { if (ev.origin === location.origin && ev.source === frame.contentWindow && ev.data && ev.data.tipo === 'apf-capa-3d-pronto') frame.contentWindow.postMessage(msg, location.origin); };
+  window.addEventListener('message', pronto);
+  document.addEventListener('keydown', esc);
+  fundo.querySelector('button').addEventListener('click', fechar);
+  fundo.addEventListener('click', ev => { if (ev.target === fundo) fechar(); });
+  document.body.appendChild(fundo);
+}
+function lojaFalarComAtendente(){
+  const num = (lojaInfo && lojaInfo.whatsapp) || '551732354983';
+  const msg = 'Olá! Estou montando a capa do meu álbum na loja (' + (gabarito ? gabarito.label : '') + ', capa ' + LOJA + ') e preciso de ajuda.';
+  window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+}
+// Gravação a laser: o editor a laser do Capa-Facil, com o estado vindo do projeto da loja.
+async function lojaLaser(r){
+  const doc = r.documento && r.documento.formato === 'laser' ? r.documento : { gabaritoId: 'laser', formato: 'laser' };
+  // o material é o da variação comprada (Courino/Tecido): entra no estado e o seletor some
+  const material = r.material === 'tecido' ? 'tecido' : 'courino';
+  // capa do álbum escolhido (só a frente, em mm): a área de gravação é essa e o cliente não muda a medida
+  const capa = r.capa && r.capa.w > 0 && r.capa.h > 0 ? r.capa : null;
+  const estadoInicial = Object.assign({ v: 2, width: 200, height: 200, margin: 5, items: [] }, doc.estado || {}, { material }, capa ? { width: capa.w, height: capa.h, margin: Math.min(doc.estado && doc.estado.margin != null ? doc.estado.margin : 8, 20) } : {});
+  let ultimo = JSON.stringify(doc.estado || null);
+  const salvar = async (estado) => {
+    const json = JSON.stringify(estado);
+    if (json === ultimo || LOJA_DEMO) return;
+    const res = await fetch('/api/capa/projeto', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: LOJA, documento: Object.assign({}, doc, { estado }) }) });
+    if (res.ok) ultimo = json;
+  };
+  let salvarTimer = null;
+  await loadSiteAssets();   // fontes e ícones do site antes de abrir (o editor lista na hora)
+  document.body.classList.add('loja-laser');
+  if (capa) document.body.classList.add('loja-laser-fixo');
+  await window.LaserEditor.open({
+    api: (url, opts) => apiFetch(url === '/api/laser' ? '/api/capa/laser' : url, opts),
+    user: currentUser, fonts: allFonts(), icons: SITE_ICONS, icon, toast: showToast, confirm: confirmModal,
+    presets: capa ? [{ label: 'Capa do álbum ' + capa.label, w: capa.w, h: capa.h }] : ENC_FORMATS.map(f => ({ label: 'Capa ' + f.label, w: f.pw, h: f.ph })),
+    state: estadoInicial, semIdent: true, semMaterial: true, exportLabel: 'Aprovar gravação e adicionar ao carrinho',
+    onSave: (estado) => { clearTimeout(salvarTimer); salvarTimer = setTimeout(() => { salvar(estado).catch(() => {}); }, 1200); },
+    onApprove: async (svg, png, estado) => {
+      if (LOJA_DEMO) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); a.download = 'gravacao-demo.svg'; a.click(); return; }
+      clearTimeout(salvarTimer); ultimo = ''; await salvar(estado);
+      const prep = await fetch('/api/capa/aprovar/preparar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: LOJA }) });
+      const alvo = await prep.json().catch(() => null);
+      if (!prep.ok || !alvo) throw new Error((alvo && alvo.erro) || 'não conseguimos preparar o envio');
+      const subir = async (url, blob, tipo) => { const x = await fetch(url, { method: 'PUT', headers: { 'Content-Type': tipo, 'x-upsert': 'true' }, body: blob }); if (!x.ok) throw new Error('não conseguimos enviar a arte (' + x.status + ')'); };
+      await subir(alvo.arte, new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml');
+      if (png) await subir(alvo.previa, png, 'image/png');
+      const fim = await fetch('/api/capa/aprovar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: LOJA, issues: [] }) });
+      const rr = await fim.json().catch(() => null);
+      if (!fim.ok) throw new Error((rr && rr.erro) || 'não conseguimos aprovar a gravação');
+      const doPedido = lojaInfo && lojaInfo.voltar && lojaInfo.voltar.indexOf('/painel/pedido/') === 0;
+      showToast(doPedido ? 'Gravação ajustada! A arte nova vai para a produção…' : 'Gravação aprovada! Levando para o carrinho…', 'success');
+      location.href = doPedido ? lojaInfo.voltar : '/montar/' + LOJA;
+    },
+    onClose: lojaVoltar,
+    // álbum em 3D: a capa no couríno/tecido da cor escolhida, com a gravação por cima (só a frente é gravada)
+    on3D: capa && r.album3d ? async (svg) => {
+      const pxMm = Math.min(6, 2400 / Math.max(capa.w, capa.h));
+      const k = document.createElement('canvas');
+      k.width = Math.round(capa.w * pxMm); k.height = Math.round(capa.h * pxMm);
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      try {
+        const img = await new Promise((ok, erro) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => erro(new Error('não conseguimos desenhar a gravação')); im.src = url; });
+        const c = k.getContext('2d');
+        c.drawImage(img, 0, 0, k.width, k.height);
+        // a arte vem em preto; o laser deixa o material num tom escuro e queimado
+        c.globalCompositeOperation = 'source-in';
+        c.fillStyle = material === 'tecido' ? 'rgba(45,30,22,.7)' : 'rgba(55,30,15,.78)';
+        c.fillRect(0, 0, k.width, k.height);
+      } finally { URL.revokeObjectURL(url); }
+      const gravacao = await new Promise(res => k.toBlob(res, 'image/png'));
+      lojaAbrir3D({ tipo: 'apf-capa-3d', material, amostra: r.album3d.amostra, gravacao, larguraCm: capa.w / 10, alturaCm: capa.h / 10, lombadaCm: r.album3d.lombadaCm,
+        nome: 'Seu álbum ' + (r.album3d.cor ? 'na cor ' + r.album3d.cor + ' ' : '') + 'com a gravação, em 3D' });
+    } : null,
+  });
+  if (capa) {
+    const sec = document.querySelector('#laser-editor .le-side section');
+    if (sec) {
+      const nota = document.createElement('p');
+      nota.className = 'le-nota-capa';
+      nota.textContent = capa.caixa
+        ? 'Tampa da caixa ' + capa.label + ': ' + capa.w + ' × ' + capa.h + ' mm. Só a tampa é gravada; o dorso e o fundo ficam lisos.'
+        : 'Frente da capa do álbum ' + capa.label + ': ' + capa.w + ' × ' + capa.h + ' mm. Só a frente é gravada; a lombada e a contracapa ficam lisas.';
+      sec.insertBefore(nota, sec.firstChild.nextSibling);
+    }
+  }
+}
+async function lojaBoot(){
+  loadCustomFontsFromStorage();
+  document.querySelectorAll('.screen').forEach(s => s.hidden = true);
+  let r;
+  try {
+    if (LOJA_DEMO) r = { status: 'rascunho', gabaritoId: new URLSearchParams(location.search).get('gabarito') || '10x15-20', documento: null, nome: 'Demonstração', voltar: '/' };
+    const res = LOJA_DEMO ? null : await fetch('/api/capa/projeto?id=' + encodeURIComponent(LOJA));
+    if (res && res.status === 401) { location.href = '/entrar?volta=' + encodeURIComponent('/montar/' + LOJA); return; }
+    if (res) { r = await res.json(); if (!res.ok) throw new Error(r.erro || 'capa não encontrada'); }
+  } catch (err) {
+    document.body.innerHTML = '<div class="select-wrap" style="max-width:420px;text-align:center"><h1>Não abriu</h1><p class="lede">' + escapeHtml(err.message) + '</p><a class="btn primary" href="/carrinho">Voltar à loja</a></div>';
+    return;
+  }
+  lojaInfo = r;
+  if (r.status !== 'rascunho') { location.replace('/montar/' + LOJA); return; }
+  currentUser = { nome: r.nome || 'Cliente', usuario: 'loja-' + LOJA, role: 'cliente', produtos: ['autocolante', 'encadernado', 'caixa', 'agenda'], loja: true };
+  favFonts = loadFavorites('fonts'); favIcons = loadFavorites('icons');
+  loadSiteAssets();
+  if (r.gabaritoId === 'laser') { await lojaLaser(r); return; }
+  const g = GABARITOS.find(x => x.id === r.gabaritoId);
+  if (!g) { showToast('Formato "' + r.gabaritoId + '" não existe no construtor.', 'error'); return; }
+  document.getElementById('btn-back').setAttribute('data-tooltip', 'Voltar à loja');
+  const logo = () => { const i = document.createElement('img'); i.src = '/logo.png'; i.alt = 'Amor por Fotos'; i.className = 'loja-logo'; return i; };
+  document.getElementById('brand-mark-editor').replaceWith(logo());
+  ['screen-mode', 'screen-theme'].forEach(id => document.querySelector('#' + id + ' .select-wrap').prepend(logo()));
+  const legenda = document.createElement('div'); legenda.className = 'loja-legenda'; legenda.textContent = g.single ? 'A capa da agenda: a mesma arte vai na frente e no verso. A faixa escurecida na borda dobra para dentro e não aparece.' : g.product === 'caixa' ? 'A caixa aberta: contracapa · dorso · frente. A faixa escurecida na borda dobra para dentro e não aparece.' : 'A capa aberta: contracapa · lombada · frente. A faixa escurecida na borda dobra para dentro e não aparece.';
+  document.getElementById('canvas-area').appendChild(legenda);
+  document.getElementById('input-pedido').closest('.field-inline').hidden = true;
+  const exp = document.getElementById('btn-export');
+  exp.textContent = 'Aprovar capa';
+  const bm = document.getElementById('btn-baixar-mockup');
+  bm.innerHTML = icon('download') + ' Baixar mockup';
+  bm.hidden = false;
+  bm.addEventListener('click', lojaBaixarMockup);
+  const b3 = document.getElementById('btn-ver-3d');
+  if (g.product !== 'caixa') { b3.innerHTML = icon('eye') + ' Ver em 3D'; b3.hidden = false; b3.addEventListener('click', lojaVer3D); }
+  exp.setAttribute('data-tooltip', 'Gera a arte final e coloca o produto no carrinho');
+  const doc = r.documento && r.documento.formato === 'capa-facil' && Array.isArray(r.documento.layers) ? r.documento : null;
+  if (doc) { lojaUltimoSalvo = JSON.stringify(doc); openEditor(g, doc.coverMode, doc); }
+  else if (localStorage.getItem(draftKey(g.id))) openEditor(g);
+  else if (g.single) openEditor(g, 'covers');   // agenda: painel único, sem escolher estilo
+  else { pendingGabarito = g; showModeScreen(g); }
+}
 
 /* ============================== UI: ÍCONES SVG, MODAIS, TOAST, LOADING (2026-09) ==============================
    Sistema de ícones em stroke (substitui os emojis nos pontos de maior visibilidade), tooltips,
@@ -1364,9 +1702,32 @@ const PRODUCTS = [
     desc:'Fotos coladas direto nas folhas. Capa, dorso e contracapa nos formatos 10×15, 13×18, 15×21, 20×25 e 20×30.' },
   { id:'encadernado', label:'Álbum encadernado', icon:'layers',
     desc:'Capa dura encadernada, de 10 a 35 lâminas. Escolha o tamanho e a quantidade de lâminas — o dorso se ajusta sozinho.' },
+  { id:'caixa', label:'Caixa auto colante', icon:'layers',
+    desc:'Caixa que guarda o álbum auto colante: contracapa, dorso e capa abertos, nos tamanhos de 20 a 160 fotos 10×15 e 15×21.' },
+  { id:'agenda', label:'Agenda', icon:'image',
+    desc:'Capa da agenda com bloco de notas, 20,3 × 25,4 cm. A mesma arte vale pra frente e verso — a foto preenche a área toda.' },
   { id:'laser', label:'Gravação a laser', icon:'type',
     desc:'Nomes, datas e ícones em arte preta pra gravar em courino ou tecido. Sai em SVG vetorial, em milímetros, já com o texto em curvas.' },
 ];
+// Caixa auto colante e agenda: medidas lidas das GUIAS gravadas dentro dos JPGs mestres da gráfica
+// (pasta "GABARITO CAIXA AUTO COLANTE\ATUALIZADO" e "GABARITO AGENDA", 300 DPI) — o mestre manda.
+// Caixa = contracapa | faixa de dobra (8 mm) | dorso | faixa de dobra (8 mm) | capa, com dobra em volta.
+// A faixa de dobra do dorso aparece no produto, igual ao encadernado (spineMargin).
+const CAIXAS = [
+  { key:'10x15-20',   label:'10×15 · 20 fotos',               w:500, h:203, fold:[21.5,30,21.5,30], spine:30 },
+  { key:'10x15-40',   label:'10×15 · 40 fotos',               w:520, h:203, fold:[21.5,35,21.5,35], spine:40 },
+  { key:'10x15-80v',  label:'10×15 · 80 fotos (vertical)',    w:520, h:320, fold:[25,27,25,27],     spine:40 },
+  { key:'15x21-20h',  label:'15×21 · 20 fotos (horizontal)',  w:650, h:254, fold:[22,45,22,45],     spine:30 },
+  { key:'15x21-20v',  label:'15×21 · 20 fotos (vertical)',    w:520, h:320, fold:[25,32,25,32],     spine:30 },
+  { key:'15x21-40h',  label:'15×21 · 40 fotos (horizontal)',  w:680, h:254, fold:[22,55,22,55],     spine:40 },
+  { key:'15x21-80',   label:'15×21 · 80 fotos · 10×15 · 160', w:650, h:420, fold:[25,32,25,32],     spine:40 },
+];
+CAIXAS.forEach(c => {
+  GABARITOS.push({ id:'cx-' + c.key, product:'caixa', label:c.label, w:c.w, h:c.h, fold:c.fold, spineMargin:8, spine:c.spine });
+});
+// Agenda: painel único (sem dorso). O retângulo cinza do mestre (bloco de notas, 145 × 216 mm) é a área
+// visível; o que passa dele é dobra e precisa ser preenchido com foto. Mesmo gabarito na frente e no verso.
+GABARITOS.push({ id:'ag-203x254', product:'agenda', label:'Agenda 20,3 × 25,4 cm', w:203, h:254, fold:[19,29,19,29], spineMargin:0, spine:0, single:true });
 // Medidas dos gabaritos mestres reais (pasta "Encadernados Gabaritos", 300 DPI): o painel é o tamanho
 // fechado do álbum; a arte aberta = 2 painéis + dorso (1 mm por lâmina) + 20 mm de dobra em volta.
 // Conferido contra os 208 arquivos mestres — 206 batem exatamente com essa fórmula.
@@ -1413,6 +1774,7 @@ const FONTS = [
   {v:'"Cormorant Garamond", serif', label:'Cormorant (romântica)'},
   {v:'"Bebas Neue", sans-serif', label:'Bebas Neue (impacto)'},
   {v:'"Caveat", cursive', label:'Caveat (manuscrita)'},
+  {v:'"Philosopher", sans-serif', label:'Philosopher (delicada)'},
 ];
 
 const WORK = 4;              // px internos por mm (resolução de edição)
@@ -1462,6 +1824,7 @@ function draftKey(gabaritoId){
 // Abre um gabarito já escolhido: retoma o rascunho salvo ou segue pro estilo de montagem.
 function startGabarito(g){
   if (localStorage.getItem(draftKey(g.id))) openEditor(g);
+  else if (g.single) openEditor(g, 'covers');   // painel único: não há "capa + contracapa" nem montagem sem fotos
   else { pendingGabarito = g; showModeScreen(g); }
 }
 function renderProductChooser(grid, allowed){
@@ -1562,9 +1925,11 @@ function renderGabaritoGrid(){
   }
   if (!currentProduct) { renderProductChooser(grid, allowed); return; }
   const prod = PRODUCTS.find(p => p.id === currentProduct);
-  document.getElementById('select-title').textContent = currentProduct === 'autocolante' ? 'Escolha o formato do álbum' : prod.label + ' — escolha o tamanho';
+  document.getElementById('select-title').textContent = currentProduct === 'autocolante' ? 'Escolha o formato do álbum' : currentProduct === 'agenda' ? 'Agenda' : prod.label + ' — escolha o tamanho';
   document.getElementById('select-lede').textContent = currentProduct === 'encadernado'
     ? 'O gabarito define a largura, o dorso e as margens de segurança automaticamente. Depois de escolher o tamanho, você informa quantas lâminas o álbum terá.'
+    : currentProduct === 'agenda'
+    ? 'A mesma arte serve pra frente e verso. A foto preenche a área toda; o bloco de notas fica no retângulo central, e o que passa dele é dobra.'
     : 'O gabarito define a largura, o dorso e as margens de segurança automaticamente. Você pode trocar de formato depois sem perder o que já montou.';
   if (currentProduct === 'laser') { renderLaserCard(grid); return; }
   if (currentProduct === 'encadernado') { renderEncFormatCards(grid); return; }
@@ -1582,8 +1947,8 @@ function renderGabaritoGrid(){
     const spineW = Math.max(2, Math.round(g.spine * scale));
     card.innerHTML =
       '<span class="gab-name">' + g.label + '</span>' +
-      '<div class="gab-thumb" style="width:' + tw + 'px;height:' + th + 'px;"><span class="spine" style="left:' + spineLeft + 'px;width:' + spineW + 'px;"></span></div>' +
-      '<span class="gab-dims num">' + g.w + ' × ' + g.h + ' mm · dorso ' + g.spine + 'mm</span>' +
+      '<div class="gab-thumb" style="width:' + tw + 'px;height:' + th + 'px;">' + (g.single ? '' : '<span class="spine" style="left:' + spineLeft + 'px;width:' + spineW + 'px;"></span>') + '</div>' +
+      '<span class="gab-dims num">' + g.w + ' × ' + g.h + ' mm' + (g.single ? ' · frente e verso' : ' · dorso ' + g.spine + 'mm') + '</span>' +
       (hasDraft ? '<span class="gab-draft">● rascunho salvo</span>' : '');
     card.addEventListener('click', () => startGabarito(g));
     wrap.appendChild(card);
@@ -1614,6 +1979,7 @@ function showModeScreen(g){
   document.getElementById('screen-mode').hidden = false;
 }
 document.getElementById('btn-mode-back').addEventListener('click', () => {
+  if (LOJA) { lojaVoltar(); return; }
   document.getElementById('screen-mode').hidden = true;
   document.getElementById('screen-select').hidden = false;
   pendingGabarito = null;
@@ -1621,6 +1987,7 @@ document.getElementById('btn-mode-back').addEventListener('click', () => {
 document.getElementById('mode-covers').addEventListener('click', () => {
   document.getElementById('screen-mode').hidden = true;
   openEditor(pendingGabarito, 'covers');
+  if (LOJA) enterGuidedMode(0);
 });
 document.getElementById('mode-color').addEventListener('click', () => {
   document.getElementById('screen-mode').hidden = true;
@@ -1685,6 +2052,7 @@ function renderThemeGrid(){
 /* ============================== ABRIR EDITOR ============================== */
 function openEditor(g, modeChoice, overrideData, pedidoMeta){
   gabarito = g;
+  if (!LOJA) mostrarBotoes3DMockup(g);
   currentPedidoId = (pedidoMeta && pedidoMeta.id) || null;
   currentPedidoStatus = (pedidoMeta && pedidoMeta.status) || null;
   selectedClienteId = null;
@@ -1702,7 +2070,7 @@ function openEditor(g, modeChoice, overrideData, pedidoMeta){
       restoreGuidedMode = !!data.guidedMode;
       restoreGuidedStep = data.guidedStep || 0;
       layers.forEach(l => { if ((l.type === 'image' || l.type === 'icon') && l.src) l._img = loadImageSync(l.src); });
-      showToast(overrideData ? 'Pedido carregado para edição.' : 'Rascunho restaurado.');
+      showToast(overrideData && !LOJA ? 'Pedido carregado para edição.' : 'Rascunho restaurado.');
     } catch (e) { layers = []; coverMode = modeChoice || 'covers'; }
   } else {
     layers = [];
@@ -1726,11 +2094,14 @@ function openEditor(g, modeChoice, overrideData, pedidoMeta){
   document.getElementById('screen-select').hidden = true;
   document.getElementById('screen-mode').hidden = true;
   document.getElementById('screen-editor').hidden = false;
+  ehCelular() && travarHorizontal();
+  atualizarGirar();
   document.getElementById('chip-gabarito').innerHTML =
     '<b>' + g.label + '</b> · ' + g.w + '×' + g.h + 'mm';
   document.getElementById('input-pedido').value = pedido;
   document.getElementById('input-pedido').readOnly = isClienteSession;
   document.getElementById('photo-covers-row').hidden = (coverMode !== 'covers');
+  applyProductChrome(g);
   document.getElementById('magic-hint').textContent = coverMode === 'color'
     ? 'Sorteia uma paleta de cores, título e texto do dorso — sem fotos. Não é IA generativa; clique de novo para sortear outra.'
     : 'Te leva passo a passo pra montar a capa: fotos, dorso, cor, ícone e texto.';
@@ -1750,6 +2121,15 @@ function openEditor(g, modeChoice, overrideData, pedidoMeta){
   applyExportGate();
   applyClienteCanvasSkin();
   if (restoreGuidedMode) enterGuidedMode(restoreGuidedStep);
+}
+
+// Produto de painel único (agenda): sem dorso, sem contracapa e sem montagem automática (ela monta capa+dorso).
+function applyProductChrome(g){
+  const single = !!g.single;
+  document.getElementById('btn-add-spine-text').hidden = single;
+  document.getElementById('btn-add-photo-back').hidden = single;
+  document.getElementById('btn-add-photo-front').textContent = single ? '＋ Foto da agenda' : '＋ Capa';
+  document.getElementById('toggle-magic-section').closest('.panel-section').hidden = single;
 }
 
 /* ============================== APROVAÇÃO: gate de exportação ============================== */
@@ -1943,7 +2323,7 @@ function wireGuidedStepFotos(){
 
 function renderGuidedStepDorso(){
   const g = gabarito;
-  const capMin = 10, capMax = Math.max(capMin + 10, Math.round(g.h - 10));
+  const capMin = Math.round(Math.max(foldTopo(g), foldBase(g))) + 8, capMax = Math.max(capMin + 10, Math.round(g.h - 10));
   const capVal = clamp(Math.round(spineEmblemCapH(g, background.spineBand)), capMin, capMax);
   const capPos = background.spineBand.capPosition || 'top';
   const body = '<p class="hint">Escolha o formato do emblema que fica no dorso.</p>' +
@@ -2085,8 +2465,13 @@ function renderGuidedStepRevisao(){
   const approval = needsApprovalFlow();
   const body =
     '<p class="hint">Confira o álbum no centro da tela. Quando estiver do jeito que você quer, finalize o pedido abaixo.</p>' +
-    '<button class="btn primary" id="guided-finish-order" style="width:100%">' + (approval ? 'Enviar para aprovação' : 'Finalizar pedido') + '</button>' +
-    '<p class="hint">' + (approval ? 'Gera um mockup e manda para aprovação antes da produção.' : 'Registra o pedido e gera o arquivo pra impressão.') + '</p>' +
+    '<button class="btn primary" id="guided-finish-order" style="width:100%">' + (LOJA ? 'Aprovar capa e adicionar ao carrinho' : approval ? 'Enviar para aprovação' : 'Finalizar pedido') + '</button>' +
+    '<p class="hint">' + (LOJA ? 'A gente imprime exatamente o que está na tela. Depois é só fechar o pedido no carrinho.' : approval ? 'Gera um mockup e manda para aprovação antes da produção.' : 'Registra o pedido e gera o arquivo pra impressão.') + '</p>' +
+    ('<div class="divider-tiny"></div>' +
+      (lojaTem3D() ? '<button class="btn" id="guided-ver-3d" style="width:100%">' + icon('eye') + ' Ver meu álbum em 3D</button>' +
+        '<p class="hint">Gire o álbum pronto com a sua capa e, no celular, veja ele em cima da sua mesa.</p>' : '') +
+      '<button class="btn" id="guided-baixar-mockup" style="width:100%">' + icon('download') + ' Baixar mockup</button>' +
+      '<p class="hint">Baixa a imagem de como a capa vai ficar, para guardar ou mostrar a alguém.</p>') +
     '<div class="divider-tiny"></div>' +
     '<button class="btn" id="guided-manual-edit" style="width:100%">Fazer um ajuste manual</button>' +
     '<p class="hint">Abre o editor completo com tudo que você já montou, pra mexer em qualquer detalhe.</p>' +
@@ -2098,6 +2483,10 @@ function renderGuidedStepRevisao(){
 function wireGuidedStepRevisao(){
   document.getElementById('guided-finish-order').addEventListener('click', needsApprovalFlow() ? submitForApproval : doExport);
   document.getElementById('guided-finish-order').disabled = issues.some(i => i.level === 'error');
+  const gbm = document.getElementById('guided-baixar-mockup');
+  if (gbm) gbm.addEventListener('click', lojaBaixarMockup);
+  const g3d = document.getElementById('guided-ver-3d');
+  if (g3d) g3d.addEventListener('click', lojaVer3D);
   document.getElementById('guided-manual-edit').addEventListener('click', exitGuidedModeToManual);
   document.getElementById('guided-ask-help').addEventListener('click', flagPedidoForHelp);
 }
@@ -2129,6 +2518,7 @@ function renderGuidedPanel(){
   render();
 }
 async function flagPedidoForHelp(){
+  if (LOJA) { lojaFalarComAtendente(); return; }
   if (!pedido.trim()) {
     const input = document.getElementById('input-pedido');
     input.classList.add('invalid');
@@ -2212,6 +2602,7 @@ function autosave(){
       // continua na tela e o envio funciona. Avisa uma vez só, pra não irritar.
       if (!autosaveWarned) { autosaveWarned = true; showToast('Rascunho grande demais pra guardar neste navegador — envie ou exporte antes de sair.', 'error'); }
     }
+    lojaSalvar();
   }, 350);
 }
 let autosaveWarned = false;
@@ -2246,6 +2637,7 @@ function spineSafeRect(g){
 }
 function frontSafeRect(g){
   const safe = safeAreaRect(g);
+  if (g.single) return safe;
   const spineSafe = spineSafeRect(g);
   const frontX = Math.max(safe.x, spineSafe.x + spineSafe.w);
   return { x: frontX, y: safe.y, w: (safe.x + safe.w) - frontX, h: safe.h };
@@ -2311,8 +2703,14 @@ function darkenHex(hex, amt){
   const mix = v => Math.round(v * (1 - amt));
   return '#' + [mix(r),mix(g),mix(b)].map(v2 => v2.toString(16).padStart(2,'0')).join('');
 }
-function spineEmblemCapHeightMm(g){ return clamp(g.h * 0.16, 22, 50); }
-function spineEmblemCapH(g, band){ return band.capHeightMm || spineEmblemCapHeightMm(g); }
+// dobras de cima e de baixo (vão para dentro do álbum na hora de encapar): o emblema começa na borda,
+// mas só aparece o que fica além da dobra — o ícone e o texto do dorso nunca podem ficar nela
+const foldTopo = g => (g.fold && g.fold[0]) || 0, foldBase = g => (g.fold && g.fold[2]) || 0;
+function spineEmblemCapHeightMm(g, band){
+  const dobra = band && band.capPosition === 'bottom' ? foldBase(g) : foldTopo(g);
+  return dobra + clamp((g.h - foldTopo(g) - foldBase(g)) * 0.18, 16, 45);
+}
+function spineEmblemCapH(g, band){ return band.capHeightMm || spineEmblemCapHeightMm(g, band); }
 const SPINE_CAP_SHAPES = [
   { id:'arredondado', label:'Arredondado' },
   { id:'reto', label:'Reto' },
@@ -2474,7 +2872,7 @@ function drawMainBackground(c, w, h){
   c.fillRect(0,0,w,h);
 }
 function drawSpineBand(c, w, h){
-  if (!(background.spineBand && background.spineBand.enabled && gabarito)) return;
+  if (!(background.spineBand && background.spineBand.enabled && gabarito) || gabarito.single) return;
   const scaleFn = w / gabarito.w;
   const spineLeft = (gabarito.w - gabarito.spine) / 2;
   const spineW = gabarito.spine * scaleFn;
@@ -2868,7 +3266,7 @@ async function loadSiteAssets(){
   SITE_ICONS = [];
   SITE_FONTS = [];
   try {
-    const { ativos } = await apiFetch('/api/assets');
+    const { ativos } = await apiFetch(LOJA ? '/api/capa/ativos' : '/api/assets');
     const fontJobs = [];
     for (const a of ativos) {
       if (a.tipo === 'icone') SITE_ICONS.push(a);
@@ -2955,6 +3353,7 @@ function render(){
   drawSceneLayers(ctx, mm, W, H);
 
   if (showGuides && !(currentUser && currentUser.role === 'cliente')) drawGuides(ctx, mm);
+  else if (LOJA) drawGuiasLoja(ctx, mm);
 
   layers.forEach(l => {
     if (l.visible === false) return;
@@ -2983,6 +3382,13 @@ function drawGuides(c, scaleFn){
   // parecerem sempre do mesmo tamanho visual, em vez de encolherem até sumir em gabaritos
   // grandes (que abrem com zoom mais baixo pra caber na tela).
   const pxRatio = WORK / (CSS_PX_PER_MM * zoom);
+  if (g.single) {
+    const only = safeAreaRect(g);
+    c.setLineDash([6*pxRatio,4*pxRatio]); c.strokeStyle = getCss('--guide'); c.globalAlpha = 1; c.lineWidth = 2.2 * pxRatio;
+    c.strokeRect(scaleFn(only.x), scaleFn(only.y), scaleFn(only.w), scaleFn(only.h));
+    c.restore();
+    return;
+  }
   const spineSafe = spineSafeRect(g);
   const spineLeft = (g.w - g.spine) / 2, spineRight = spineLeft + g.spine;
   // A lombada em si: tinta chapada. As faixas de dobra ao lado dela (g.spineMargin) APARECEM no
@@ -3081,7 +3487,7 @@ function runValidation(){
   if (!gabarito) return;
   const g = gabarito;
   const safe = safeAreaRect(g);
-  const spineSafe = spineSafeRect(g);
+  const spineSafe = g.single ? { x: 0, y: 0, w: 0, h: 0 } : spineSafeRect(g);
   // só precisa redesenhar fundo+fotos num canvas à parte se houver texto pra checar contraste —
   // o aviso de rosto na dobra usa só matemática de retângulo, não pixel nenhum.
   const hasVisibleText = layers.some(l => l.type === 'text' && l.visible !== false);
@@ -3090,6 +3496,15 @@ function runValidation(){
   layers.forEach(l => { l.hasIssue = false; l.hasWarning = false; });
   layers.forEach(l => {
     if (l.visible === false) return;
+    // ícone do dorso fora das dobras de cima e de baixo (o que fica nelas vai para dentro do álbum).
+    // texto girado fica de fora: a medida dele aqui não bate com o desenho final
+    if (l.spine && !g.single && (l.type === 'icon' || l.type === 'shape')) {
+      const b = layerWorldAABB(l);
+      if (b.y < foldTopo(g) - 0.5 || b.y + b.h > g.h - foldBase(g) + 0.5) {
+        list.push({ layerId: l.id, level:'error', msg: 'O ícone do dorso está na área de dobra (' + foldTopo(g) + ' mm em cima e ' + foldBase(g) + ' mm embaixo) e ficaria escondido dentro do álbum. Arraste mais para ' + (b.y < foldTopo(g) - 0.5 ? 'baixo' : 'cima') + '.' });
+        l.hasIssue = true;
+      }
+    }
     if (l.type === 'text') {
       const bbox = layerWorldAABB(l);
       const label = (l.content || '').trim().slice(0,24) || '(texto vazio)';
@@ -3103,13 +3518,13 @@ function runValidation(){
           list.push({ layerId: l.id, level:'error', msg: 'Texto "' + label + '" está fora da margem de dobra (área segura).' });
           l.hasIssue = true;
         }
-        if (rectsOverlap(spineSafe, bbox)) {
+        if (!g.single && rectsOverlap(spineSafe, bbox)) {
           list.push({ layerId: l.id, level:'error', msg: 'Texto "' + label + '" invade a dobra do dorso (' + g.spineMargin + ' mm de cada lado da lombada) — essa faixa aparece no álbum, mas curva junto com a lombada e o texto ficaria deformado. Afaste pra dentro do painel.' });
           l.hasIssue = true;
         }
         if (g.textInset && rectContains(safe, bbox)) {
           const inner = { x: safe.x + g.textInset, y: safe.y + g.textInset, w: safe.w - 2 * g.textInset, h: safe.h - 2 * g.textInset };
-          if (!rectContains(inner, bbox) && !rectsOverlap(spineSafe, bbox)) {
+          if (!rectContains(inner, bbox) && (g.single || !rectsOverlap(spineSafe, bbox))) {
             list.push({ layerId: l.id, level:'warning', msg: 'Texto "' + label + '" está a menos de ' + (g.textInset / 10) + ' cm da linha-guia — pode ser prejudicado no acabamento. Afaste pra dentro.' });
             l.hasWarning = true;
           }
@@ -3131,7 +3546,7 @@ function runValidation(){
         if (face.ignored) return;
         const faceMm = faceRectToMm(l, face);
         // A dobra lateral permite rostos; somente a lombada em si bloqueia.
-        if (rectsOverlap({ x: (g.w - g.spine) / 2, y: 0, w: g.spine, h: g.h }, faceMm)) {
+        if (!g.single && rectsOverlap({ x: (g.w - g.spine) / 2, y: 0, w: g.spine, h: g.h }, faceMm)) {
           list.push({ layerId: l.id, faceIndex, level:'error', msg: 'Rosto detectado sobre a lombada em "' + label + '" — fica cortado na dobra. Reposicione a foto ou reduza o zoom.' });
           l.hasIssue = true;
         }
@@ -3226,6 +3641,7 @@ function addImageFromDataUrl(src, natW, natH){
   detectFacesForLayer(layer);
 }
 function frontBackFrames(g){
+  if (g.single) { const all = { x: 0, y: 0, w: g.w, h: g.h }; return { front: all, back: all }; }
   const spineLeft = (g.w - g.spine) / 2, spineRight = spineLeft + g.spine;
   return {
     front: { x: spineRight, y: 0, w: g.w - spineRight, h: g.h },
@@ -3296,11 +3712,11 @@ function recenterSpineTextLayer(layer){
   const g = gabarito;
   const spineLeft = (g.w - g.spine) / 2;
   const cx = spineLeft + g.spine/2;
-  let top = 0, bottom = g.h;
+  let top = foldTopo(g), bottom = g.h - foldBase(g);
   if (background.spineBand.enabled && background.spineBand.emblemEnabled) {
     const capH = spineEmblemCapH(g, background.spineBand);
-    if (background.spineBand.capPosition === 'bottom') bottom = g.h - capH;
-    else top = capH;
+    if (background.spineBand.capPosition === 'bottom') bottom = Math.min(bottom, g.h - capH);
+    else top = Math.max(top, capH);
   }
   const cy = (top + bottom) / 2;
   const m = measureTextLayer(layer);
@@ -3315,8 +3731,12 @@ function addSpineIconLayer(iconSpec){
   const spineLeft = (g.w - g.spine) / 2;
   const cx = spineLeft + g.spine/2;
   const capH = spineEmblemCapH(g, background.spineBand);
-  const size = clamp(Math.min(g.spine * 0.6, capH * 0.6), 8, 30);
-  const capCy = background.spineBand.capPosition === 'bottom' ? g.h - capH/2 : capH/2;
+  // o ícone fica no meio da parte do emblema que aparece (fora da dobra)
+  const embaixo = background.spineBand.capPosition === 'bottom';
+  const dobra = embaixo ? foldBase(g) : foldTopo(g);
+  const visivel = Math.max(capH - dobra, 8);
+  const size = clamp(Math.min(g.spine * 0.6, visivel * 0.7), 8, 30);
+  const capCy = embaixo ? g.h - dobra - visivel/2 : dobra + visivel/2;
   const existing = layers.find(l => l.spine && (l.type === 'shape' || l.type === 'icon') && l.name === 'Ícone do dorso');
   const tint = (existing && (existing.tintColor || existing.color)) || '#000000';
   layers = layers.filter(l => l !== existing);
@@ -3339,6 +3759,8 @@ function addSpineIconLayer(iconSpec){
     };
   }
   layers.push(layer);
+  // o texto do dorso sai de cima do emblema (que agora desce até depois da dobra)
+  layers.filter(l => l.spine && l.type === 'text').forEach(recenterSpineTextLayer);
   selectedId = layer.id;
   afterMutate();
 }
@@ -3527,6 +3949,7 @@ function renderFundoPanel(){
   const hasImage = layers.some(l => l.type === 'image');
   html += '<button class="btn small" id="bg-extract" ' + (hasImage ? '' : 'disabled') + ' style="width:100%">' + icon('droplet') + ' Harmonizar com a foto</button>';
   html += '<p class="hint">Puxa a cor da foto mais recente e monta um gradiente combinando com ela — e ajusta o dorso junto, se já estiver ativado. Mantém seu título e layout do jeito que estão.</p>';
+  if (!(gabarito && gabarito.single)) {
   html += '<div class="divider-tiny"></div>';
   html += '<button class="btn small" id="btn-import-spine-art" style="width:100%">' + icon('upload') + ' Importar lombada pronta (PNG)</button>';
   html += '<input type="file" id="file-spine-art" accept="image/*" hidden>';
@@ -3547,7 +3970,7 @@ function renderFundoPanel(){
     html += '<label class="checkline"><input type="checkbox" id="bg-emblem-on" ' + (background.spineBand.emblemEnabled?'checked':'') + '> Emblema no topo do dorso</label>';
     if (background.spineBand.emblemEnabled) {
       html += '<div class="prop-row"><div><label>Cor do emblema</label>' + colorSwatchHtml('bg-emblem-color', background.spineBand.emblemColor || lightenHex(background.spineBand.color, 0.35)) + '</div></div>';
-      const capMin = 10, capMax = Math.max(capMin + 10, Math.round(gabarito.h - 10));
+      const capMin = Math.round(Math.max(foldTopo(gabarito), foldBase(gabarito))) + 8, capMax = Math.max(capMin + 10, Math.round(gabarito.h - 10));
       const capVal = clamp(Math.round(spineEmblemCapH(gabarito, background.spineBand)), capMin, capMax);
       html += '<div class="prop-row"><div><label>Altura do emblema (' + capVal + 'mm)</label><input type="range" id="bg-emblem-height" min="' + capMin + '" max="' + capMax + '" value="' + capVal + '"></div></div>';
       html += '<div class="prop-row"><div><label>Posição do emblema</label><select id="bg-emblem-position">' +
@@ -3563,6 +3986,7 @@ function renderFundoPanel(){
     }
   }
   html += '<p class="hint">Preenche exatamente a largura do dorso (' + (gabarito ? gabarito.spine : 0) + 'mm) com uma cor sólida — o padrão da maioria dos álbuns de vocês.</p>';
+  }
   html += '</div>';
   panel.innerHTML = html;
   wireFundoPanel();
@@ -3638,7 +4062,7 @@ function renderEnfeitesPanel(){
     '<button type="button" class="gradient-swatch" data-tooltip="' + escapeHtml(g.label) + '" data-add-gradient="' + i + '" style="background:linear-gradient(135deg,' + g.color1 + ',transparent)"></button>'
   ).join('') + '</div>';
   html += '<div class="divider-tiny"></div>';
-  if (SITE_ICONS.length) {
+  if (SITE_ICONS.length && !(gabarito && gabarito.single)) {
     html += '<h2>Dorso</h2>';
     html += '<p class="hint">Cria uma área de cor diferente no topo do dorso com o ícone escolhido dentro.</p>';
     const spineGrupos = new Map();
@@ -4117,11 +4541,13 @@ function alignSelected(mode){
     const outerX0 = bleedToEdge ? 0 : safe.x, outerX1 = bleedToEdge ? g.w : safe.x + safe.w;
     // A dobra do dorso aparece no álbum, então foto alinhada ao painel vai até a lombada (cobre a
     // faixa); texto/ícone/degradê param antes dela, que é onde ficam seguros.
+    if (g.single) { zx0 = outerX0; zx1 = outerX1; } else {
     const innerL = bleedToEdge ? (g.w - g.spine) / 2 : spineSafe.x;
     const innerR = bleedToEdge ? (g.w + g.spine) / 2 : spineSafe.x + spineSafe.w;
     if (cx < spineSafe.x) { zx0 = outerX0; zx1 = innerL; }
     else if (cx > spineSafe.x + spineSafe.w) { zx0 = innerR; zx1 = outerX1; }
     else { zx0 = outerX0; zx1 = outerX1; }
+    }
   }
   const zy0 = bleedToEdge ? 0 : safe.y, zy1 = bleedToEdge ? g.h : safe.y + safe.h;
   if (mode === 'left') sel.x = zx0;
@@ -4817,7 +5243,7 @@ function constrainToAspect(nw, nh, ow, oh){
 function clampPhotoAwayFromSpine(layer){
   if (layer.type !== 'image' || (layer.role !== 'front' && layer.role !== 'back')) return;
   const g = gabarito;
-  if (!(background.spineBand && background.spineBand.enabled)) return;
+  if (g.single || !(background.spineBand && background.spineBand.enabled)) return;
   const spineLeft = (g.w - g.spine) / 2, spineRight = spineLeft + g.spine;
   if (layer.role === 'front') {
     if (layer.x < spineRight) {
@@ -4935,7 +5361,8 @@ function downscaleImageIfNeeded(img, maxDim, maxBytes){
   maxBytes = maxBytes || PHOTO_MAX_BYTES;
   return new Promise((resolve) => {
     const longest = Math.max(img.naturalWidth, img.naturalHeight);
-    if (longest <= maxDim && img.src.length <= maxBytes) {
+    // só passa direto JPG/PNG/WebP: AVIF, HEIC, BMP etc. o servidor recusa e o rascunho parava de salvar
+    if (longest <= maxDim && img.src.length <= maxBytes && /^data:image\/(jpeg|png|webp);base64,/.test(img.src)) {
       resolve({ src: img.src, img, w: img.naturalWidth, h: img.naturalHeight }); return;
     }
     const scale = Math.min(1, maxDim / longest);
@@ -5075,9 +5502,40 @@ document.getElementById('file-photo').addEventListener('change', (e) => {
   });
 })();
 
+/* ============================== CELULAR: MONTAR DEITADO ============================== */
+// a capa tem ~395×152 mm: com o celular em pé ela fica minúscula. No Android o navegador deixa pôr em
+// tela cheia e travar na horizontal (precisa de um toque); no iPhone não dá, então pedimos para girar.
+const ehCelular = () => matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
+const emPe = matchMedia('(orientation: portrait)');
+const podeTravar = () => !!(screen.orientation && screen.orientation.lock && document.documentElement.requestFullscreen);
+let girarDispensado = false;
+async function travarHorizontal(){
+  if (!podeTravar()) return false;
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await screen.orientation.lock('landscape');
+    return true;
+  } catch (e) { return false; }
+}
+function atualizarGirar(){
+  const editorAberto = !document.getElementById('screen-editor').hidden;
+  const el = document.getElementById('girar-celular');
+  el.hidden = !(editorAberto && ehCelular() && emPe.matches && !girarDispensado);
+  document.getElementById('btn-girar').hidden = !podeTravar();
+}
+emPe.addEventListener('change', atualizarGirar);
+document.getElementById('btn-girar').addEventListener('click', async () => { if (!(await travarHorizontal())) showToast('Gire o celular para a horizontal.'); atualizarGirar(); });
+document.getElementById('btn-girar-depois').addEventListener('click', () => { girarDispensado = true; atualizarGirar(); });
+function soltarHorizontal(){
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+}
+
 /* ============================== TOOLBAR ============================== */
-document.getElementById('btn-back').addEventListener('click', () => {
+document.getElementById('btn-back').addEventListener('click', async () => {
+  if (LOJA) { if (await confirmModal('Sair do editor? O rascunho fica salvo na sua conta e você pode voltar pelo carrinho.', { title: 'Voltar à loja', confirmLabel: 'Sair' })) lojaVoltar(); return; }
   document.getElementById('screen-editor').hidden = true;
+  soltarHorizontal(); atualizarGirar();
   document.getElementById('screen-select').hidden = false;
   gabarito = null;
   pendingGabarito = null;
@@ -5170,6 +5628,7 @@ function updateZoneLabels(){
   const cssW = mm(g.w) / WORK * CSS_PX_PER_MM * zoom;
   const spineLeft = (g.w - g.spine) / 2, spineRight = spineLeft + g.spine;
   el.style.width = cssW + 'px';
+  if (g.single) { el.innerHTML = '<span style="flex:1">Frente e verso · mesmo gabarito</span>'; return; }
   el.innerHTML =
     '<span style="flex:' + spineLeft + '">Contracapa</span>' +
     '<span style="flex:' + g.spine + '">Lombada</span>' +
@@ -5199,8 +5658,9 @@ document.getElementById('btn-zoom-in').addEventListener('click', () => zoomAtVie
 document.getElementById('btn-zoom-out').addEventListener('click', () => zoomAtViewportCenter(zoom - 0.15));
 function fitZoomToCanvas(){
   const area = document.getElementById('canvas-area').getBoundingClientRect();
-  const fitW = (area.width - 100) / (gabarito.w * CSS_PX_PER_MM);
-  const fitH = (area.height - 100) / (gabarito.h * CSS_PX_PER_MM);
+  const margem = area.width < 600 || area.height < 400 ? 24 : 100; // no celular a margem de 100px comia a capa
+  const fitW = (area.width - margem) / (gabarito.w * CSS_PX_PER_MM);
+  const fitH = (area.height - margem) / (gabarito.h * CSS_PX_PER_MM);
   zoom = clamp(Math.min(fitW, fitH), 0.1, 4);
   applyZoomToCss();
 }
@@ -5209,6 +5669,16 @@ document.getElementById('btn-zoom-fit').addEventListener('click', () => {
   centerCanvasView();
   render();
 });
+// a área da capa mudou de largura (girou o celular, abriu o editor, trocou o layout): reencaixa a capa
+(() => {
+  let largura = 0;
+  new ResizeObserver(([e]) => {
+    const w = Math.round(e.contentRect.width);
+    if (!w || w === largura || typeof gabarito === 'undefined' || !gabarito) return;
+    largura = w;
+    fitZoomToCanvas(); centerCanvasView(); render();
+  }).observe(document.getElementById('canvas-area'));
+})();
 document.getElementById('canvas-area').addEventListener('wheel', (e) => {
   e.preventDefault();
   const rect = document.getElementById('canvas-area').getBoundingClientRect();
@@ -5315,6 +5785,7 @@ function renderExportCanvas(){
   return c;
 }
 async function doExport(){
+  if (LOJA && !LOJA_DEMO) return lojaAprovar();
   if (issues.some(i => i.level === 'error')) {
     showToast('Corrija os problemas bloqueantes antes de exportar.');
     return;
@@ -5423,11 +5894,13 @@ function renderSimpleMockupCanvas(scaleOverride){
   // (ele vê "sobrando" algo que na produção real é cortado/dobrado pra dentro).
   const safe = safeAreaRect(g);
   const spineLeft = (g.w - g.spine) / 2, spineRight = spineLeft + g.spine;
-  const panels = [
-    { x0: safe.x, x1: spineLeft, label: 'CONTRA CAPA' },
-    { x0: spineLeft, x1: spineRight, label: 'LOMBADA' },
-    { x0: spineRight, x1: safe.x + safe.w, label: 'CAPA' },
-  ];
+  const panels = g.single
+    ? [{ x0: safe.x, x1: safe.x + safe.w, label: 'AGENDA' }]
+    : [
+      { x0: safe.x, x1: spineLeft, label: 'CONTRA CAPA' },
+      { x0: spineLeft, x1: spineRight, label: 'LOMBADA' },
+      { x0: spineRight, x1: safe.x + safe.w, label: 'CAPA' },
+    ];
   const safeTopPx = Math.round(safe.y * SCALE), safeHPx = Math.round(safe.h * SCALE);
   // Painéis como 3 objetos separados (capa dura, com sombra e volume), não uma tira plana —
   // gap generoso, cantos arredondados e um realce lateral simulando a curvatura da capa.
@@ -5556,7 +6029,7 @@ function waMeLink(phoneDigits, message){
 
 function applyUserBar(){
   const bar = document.getElementById('user-bar');
-  if (!currentUser) { bar.hidden = true; return; }
+  if (!currentUser || LOJA) { bar.hidden = true; return; }
   bar.hidden = false;
   document.getElementById('user-bar-name').textContent = currentUser.nome + (currentUser.role === 'admin' ? ' · admin' : currentUser.role === 'vendedora' ? ' · vendedora' : '');
   document.getElementById('btn-open-admin').hidden = currentUser.role !== 'admin';
@@ -5777,10 +6250,12 @@ async function renderAdminPedidos(){
       { key: 'producao', label: 'Em produção', tone: 'ok', test: p => p.status === 'producao' },
       { key: 'exportado', label: 'Exportados', test: p => !p.status },
     ];
-    const isEnc = p => String(p.gabarito_id || '').startsWith('enc-');
-    if (pedidos.some(isEnc)) {
-      FILTERS.push({ key: 'prod_autocolante', label: 'Auto colante', test: p => !isEnc(p) });
-      FILTERS.push({ key: 'prod_encadernado', label: 'Encadernados', test: isEnc });
+    const prodOf = p => { const id = String(p.gabarito_id || ''); return id.startsWith('enc-') ? 'encadernado' : id.startsWith('cx-') ? 'caixa' : id.startsWith('ag-') ? 'agenda' : 'autocolante'; };
+    if (pedidos.some(p => prodOf(p) !== 'autocolante')) {
+      FILTERS.push({ key: 'prod_autocolante', label: 'Auto colante', test: p => prodOf(p) === 'autocolante' });
+      FILTERS.push({ key: 'prod_encadernado', label: 'Encadernados', test: p => prodOf(p) === 'encadernado' });
+      FILTERS.push({ key: 'prod_caixa', label: 'Caixas', test: p => prodOf(p) === 'caixa' });
+      FILTERS.push({ key: 'prod_agenda', label: 'Agendas', test: p => prodOf(p) === 'agenda' });
     }
     FILTERS.forEach(f => { f.count = pedidos.filter(f.test).length; });
     const visibleFilters = FILTERS.filter(f => f.key === 'todos' || f.count > 0);
@@ -7134,6 +7609,7 @@ async function renderAdminAssets(){
 
 /* ============================== BOOT ============================== */
 (async function boot(){
+  if (LOJA) { await lojaBoot(); return; }
   const aprovarToken = new URLSearchParams(location.search).get('aprovar');
   if (aprovarToken) { await renderTokenApprovalScreen(aprovarToken); return; }
   loadCustomFontsFromStorage();
