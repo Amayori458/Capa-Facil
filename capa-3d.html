@@ -27,11 +27,16 @@
   .a3d-aviso { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 14px; color: #6a6a6a; text-align: center; padding: 16px; }
   .a3d-medidas, .capa-3d-dica { margin: 0; text-align: center; font-size: 12px; color: #6a6a6a; padding: 4px 12px; }
   .capa-3d-dica { padding-bottom: 10px; }
+  .topo-link { display: none; padding: 12px 16px; border-bottom: 1px solid #eee; }
+  body.link .topo-link { display: flex; flex-direction: column; gap: 2px; }
+  .topo-link b { font-size: 16px; }
+  .topo-link span { font-size: 12px; color: #6a6a6a; }
   .a3d-ar { position: absolute; right: 12px; bottom: 12px; border: 0; border-radius: 999px; background: #141414; color: #fff; padding: 9px 16px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
 </style>
 </head>
 <body>
 <div class="capa-3d-tela">
+  <header class="topo-link"><b id="titulo">Seu álbum em 3D</b><span>Arraste para girar · Amor por Fotos</span></header>
   <div class="a3d-palco" id="palco"><p class="a3d-aviso" id="aviso">Preparando a sua capa…</p></div>
   <p class="a3d-medidas" id="medidas"></p>
   <p class="capa-3d-dica">É uma prévia: a cor na tela pode variar um pouco da impressão.</p>
@@ -176,8 +181,27 @@ window.addEventListener('message', (e) => {
   mostrar({ material, nome, arte: { frente: url(m.frente), gravacao: url(m.gravacao), tras: url(m.tras), lombada: url(m.lombada), larguraCm: n(m.larguraCm), alturaCm: n(m.alturaCm), lombadaCm: n(m.lombadaCm) } });
 });
 window.addEventListener('pagehide', () => urls.forEach((u) => URL.revokeObjectURL(u)));
-// avisa o editor que já pode mandar a arte
-if (window.parent && window.parent !== window) window.parent.postMessage({ tipo: 'apf-capa-3d-pronto' }, location.origin);
+// Link da vendedora (/capa-3d.html?id=...): a arte vem do servidor, não do editor.
+const idLink = new URLSearchParams(location.search).get('id');
+if (idLink) {
+  document.body.classList.add('link');
+  (async () => {
+    try {
+      const r = await fetch('/api/mockup-3d?id=' + encodeURIComponent(idLink));
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !d || !d.frente) throw new Error((d && d.error) || 'Esse link não existe mais.');
+      const nome = typeof d.nome === 'string' ? d.nome : 'Seu álbum em 3D';
+      document.title = nome;
+      document.getElementById('titulo').textContent = nome;
+      mostrar({ material: 'capa', nome, arte: { frente: d.frente, tras: d.tras, lombada: d.lombada, gravacao: null, larguraCm: d.larguraCm, alturaCm: d.alturaCm, lombadaCm: d.lombadaCm } });
+    } catch (e) { aviso(e.message); }
+  })();
+} else if (window.parent && window.parent !== window) {
+  // aberto pelo editor: avisa que já pode mandar a arte
+  window.parent.postMessage({ tipo: 'apf-capa-3d-pronto' }, location.origin);
+} else {
+  aviso('Abra esta página pelo editor ou pelo link que a vendedora mandou.');
+}
 </script>
 </body>
 </html>

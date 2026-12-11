@@ -1323,11 +1323,55 @@ function mostrarBotoes3DMockup(g){
   bm.hidden = false;
   b3.hidden = g.product === 'caixa';
 }
+// Link do 3D para a vendedora mandar ao cliente (só no Capa Fácil, para vendedora e admin): os painéis
+// vão para o servidor (api/mockup-3d.js) e o cliente abre /capa-3d.html?id=..., sem login.
+function podeLink3D(){ return !LOJA && !!currentUser && (currentUser.role === 'vendedora' || currentUser.role === 'admin'); }
+function blobParaJpegDataUrl(blob, maxLado){
+  return new Promise((ok, erro) => {
+    if (!blob) { ok(null); return; }
+    const u = URL.createObjectURL(blob), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, maxLado / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u);
+      ok(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); erro(new Error('não conseguimos preparar a imagem')); };
+    img.src = u;
+  });
+}
+async function criarLink3D(msg, btn){
+  if (btn.dataset.link) { copiarLink3D(btn.dataset.link); return; }
+  setBtnLoading(btn, true, 'Gerando link…');
+  try {
+    const [frente, tras, lombada] = await Promise.all([blobParaJpegDataUrl(msg.frente, 1600), blobParaJpegDataUrl(msg.tras, 1600), blobParaJpegDataUrl(msg.lombada, 1600)]);
+    const r = await apiFetch('/api/mockup-3d', { method: 'POST', body: JSON.stringify({
+      frente, tras, lombada, larguraCm: msg.larguraCm, alturaCm: msg.alturaCm, lombadaCm: msg.lombadaCm,
+      nome: 'Seu álbum em 3D' + (gabarito && gabarito.label ? ' · ' + gabarito.label : ''),
+    }) });
+    const link = location.origin + r.link;
+    btn.dataset.link = link;
+    setBtnLoading(btn, false);
+    btn.innerHTML = icon('copy') + ' Copiar link de novo';
+    copiarLink3D(link);
+  } catch (err) {
+    setBtnLoading(btn, false);
+    showToast('Não deu para gerar o link: ' + err.message, 'error');
+  }
+}
+async function copiarLink3D(link){
+  try { await navigator.clipboard.writeText(link); showToast('Link do 3D copiado. É só colar na conversa com o cliente.', 'success'); }
+  catch (e) { promptModal('Copie o link e mande para o cliente:', { title: 'Link do 3D', value: link, confirmLabel: 'Fechar' }); }
+}
 function lojaAbrir3D(msg){
   const fundo = document.createElement('div');
   fundo.className = 'loja-3d';
   fundo.innerHTML = '<div class="loja-3d-caixa" role="dialog" aria-modal="true" aria-label="Sua capa em 3D">' +
-    '<div class="loja-3d-topo"><b>Seu álbum em 3D</b><span>Arraste para girar</span><button class="btn ghost small" type="button">Fechar</button></div>' +
+    '<div class="loja-3d-topo"><b>Seu álbum em 3D</b><span>Arraste para girar</span>' +
+    (podeLink3D() ? '<button class="btn small" type="button" data-link3d>' + icon('message') + ' Link para o cliente</button>' : '') +
+    '<button class="btn ghost small" type="button" data-fechar>Fechar</button></div>' +
     '<iframe src="' + (LOJA ? '/capa-3d' : '/capa-3d.html') + '" title="Sua capa em 3D" allow="xr-spatial-tracking; fullscreen"></iframe></div>';
   const fechar = () => { window.removeEventListener('message', pronto); document.removeEventListener('keydown', esc); fundo.remove(); };
   const esc = ev => { if (ev.key === 'Escape') fechar(); };
@@ -1335,7 +1379,9 @@ function lojaAbrir3D(msg){
   const pronto = ev => { if (ev.origin === location.origin && ev.source === frame.contentWindow && ev.data && ev.data.tipo === 'apf-capa-3d-pronto') frame.contentWindow.postMessage(msg, location.origin); };
   window.addEventListener('message', pronto);
   document.addEventListener('keydown', esc);
-  fundo.querySelector('button').addEventListener('click', fechar);
+  fundo.querySelector('[data-fechar]').addEventListener('click', fechar);
+  const bl = fundo.querySelector('[data-link3d]');
+  if (bl) bl.addEventListener('click', () => criarLink3D(msg, bl));
   fundo.addEventListener('click', ev => { if (ev.target === fundo) fechar(); });
   document.body.appendChild(fundo);
 }
