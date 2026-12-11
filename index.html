@@ -851,6 +851,8 @@
     transition:transform var(--dur-base) var(--ease-out), opacity var(--dur-base) ease;
   }
   .modal-backdrop.show .modal-box{ transform:none; opacity:1; }
+  .novidades-lista{ margin:0 0 18px; padding-left:18px; font-size:13.5px; line-height:1.55; color:var(--ink); }
+  .novidades-lista li{ margin:0 0 6px; }
   .modal-box h3{ font-size:16px; margin:0 0 8px; letter-spacing:-.01em; }
   .modal-box p{ color:var(--ink-muted); font-size:13.5px; line-height:1.5; margin:0 0 18px; }
   .modal-box input[type=text]{
@@ -6097,6 +6099,31 @@ function placeUserBar(){
 }
 new MutationObserver(placeUserBar).observe(document.getElementById('app'), { attributes:true, attributeFilter:['hidden'], subtree:true });
 placeUserBar();
+// Aviso de novidades para as vendedoras: aparece uma vez por versão, por conta.
+// Para um aviso novo, troque NOVIDADES_VERSAO e a lista abaixo.
+const NOVIDADES_VERSAO = '2026-12-editor-3d';
+const NOVIDADES_ITENS = [
+  ['Ver em 3D', 'gire o álbum pronto antes de enviar ao cliente.'],
+  ['Link para o cliente', 'no 3D, toque em "Link para o cliente" e mande o link pelo WhatsApp.'],
+  ['Baixar mockup', 'imagem pronta de como a capa vai ficar.'],
+  ['Editor no celular', 'a edição ficou mais fácil na tela pequena.'],
+  ['Fotos de iPhone', 'HEIC, AVIF e BMP entram direto e viram JPG.'],
+  ['Novos modelos', 'caixa auto colante e agenda, quando liberados na sua conta.'],
+  ['Mais opções', 'fonte Philosopher e logo do cliente no dorso.'],
+];
+function mostrarNovidadesVendedora(){
+  if (LOJA || !currentUser || currentUser.role !== 'vendedora') return;
+  const chave = 'cf-novidades-visto:' + (currentUser.usuario || currentUser.nome || '');
+  try { if (localStorage.getItem(chave) === NOVIDADES_VERSAO) return; } catch (e) { return; }
+  const body =
+    '<h3>Novidades no Capa Fácil</h3>' +
+    '<p>O editor foi atualizado. Veja o que mudou:</p>' +
+    '<ul class="novidades-lista">' + NOVIDADES_ITENS.map(i => '<li><b>' + escapeHtml(i[0]) + ':</b> ' + escapeHtml(i[1]) + '</li>').join('') + '</ul>' +
+    '<div class="modal-actions"><button type="button" class="btn primary" data-act="ok" autofocus>Entendi</button></div>';
+  openModal(body, (box, close) => {
+    box.querySelector('[data-act="ok"]').addEventListener('click', () => close(true));
+  }).then(() => { try { localStorage.setItem(chave, NOVIDADES_VERSAO); } catch (e) {} });
+}
 async function checkSession(){
   try { currentUser = await apiFetch('/api/me'); return true; }
   catch (e) { currentUser = null; return false; }
@@ -6111,6 +6138,7 @@ async function routeAfterLogin(){
     document.querySelectorAll('#vendedora-tabs .dash-nav-btn').forEach(b => b.classList.toggle('on', b.getAttribute('data-vendedora-tab') === 'dashboard'));
     document.querySelectorAll('#screen-vendedora .admin-panel').forEach(p => { p.hidden = (p.id !== 'vendedora-panel-dashboard'); });
     renderVendedoraDashboard();
+    mostrarNovidadesVendedora();
     return;
   }
   if (clienteBelongsToVendedora()) {
