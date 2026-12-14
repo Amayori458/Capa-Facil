@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/capa-facil/:path*", "destination": "/:path*" }
+  ]
+}

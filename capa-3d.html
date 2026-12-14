@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sua capa em 3D</title>
+<!--
+  Álbum em 3D do Capa Fácil. É a mesma tela da loja (apps/loja/components/Capa3D.tsx + Album3D.tsx no
+  repositório Amorporfotos), em JavaScript puro para o Capa Fácil, que não usa Next.
+  O editor (index.html, lojaVer3D) abre esta página numa janela por cima dele e manda por postMessage os
+  painéis da arte (capa, lombada e contracapa, como Blob) e as medidas em cm. O álbum é montado com three.js,
+  exportado como GLB no próprio navegador e mostrado no <model-viewer>. Nada sai do navegador.
+  Mudou o 3D da loja? Leve a mesma mudança para cá (e vice-versa).
+-->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.183.2/examples/jsm/"
+} }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; font-family: -apple-system, "Segoe UI", system-ui, sans-serif; color: #3a2a20; }
+  .capa-3d-tela { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  .a3d-palco { flex: 1; min-height: 0; position: relative; }
+  .a3d-palco model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
+  .a3d-aviso { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 14px; color: #6a6a6a; text-align: center; padding: 16px; }
+  .a3d-medidas, .capa-3d-dica { margin: 0; text-align: center; font-size: 12px; color: #6a6a6a; padding: 4px 12px; }
+  .capa-3d-dica { padding-bottom: 10px; }
+  .topo-link { display: none; padding: 12px 16px; border-bottom: 1px solid #eee; }
+  body.link .topo-link { display: flex; flex-direction: column; gap: 2px; }
+  .topo-link b { font-size: 16px; }
+  .topo-link span { font-size: 12px; color: #6a6a6a; }
+  .a3d-ar { position: absolute; right: 12px; bottom: 12px; border: 0; border-radius: 999px; background: #141414; color: #fff; padding: 9px 16px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="capa-3d-tela">
+  <header class="topo-link"><b id="titulo">Seu álbum em 3D</b><span>Arraste para girar · Amor por Fotos</span></header>
+  <div class="a3d-palco" id="palco"><p class="a3d-aviso" id="aviso">Preparando a sua capa…</p></div>
+  <p class="a3d-medidas" id="medidas"></p>
+  <p class="capa-3d-dica">É uma prévia: a cor na tela pode variar um pouco da impressão.</p>
+</div>
+<script type="module">
+const CM = 0.01;   // o glTF trabalha em metros
+const urls = [];
+const aviso = (t) => { const a = document.getElementById('aviso'); if (a) { a.textContent = t; a.hidden = !t; } };
+const fmt = (n) => n.toFixed(1).replace('.0', '').replace('.', ',');
+
+function carregarImagem(url) {
+  return new Promise((ok, erro) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = erro; i.src = url; });
+}
+/** medidas de quem tem a arte montada: as do gabarito (capa e contracapa sem a lombada, que é a espessura) */
+function medidas(arte) {
+  const placa = 0.3;
+  return { largura: arte.larguraCm + placa * 1.6, altura: arte.alturaCm, placa, espessura: Math.max(1, arte.lombadaCm), folhas: Math.max(4, Math.round((arte.lombadaCm - 1) / 0.12)) };
+}
+
+async function montarGlb({ material, arte }) {
+  const THREE = await import('three');
+  const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+  const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
+  const md = medidas(arte);
+  const W = md.largura * CM, H = md.altura * CM, T = md.espessura * CM, P = md.placa * CM;
+  // sem a amostra do material (só a loja tem), courino e tecido ficam numa cor neutra
+  const capa = new THREE.MeshStandardMaterial({ color: material === 'capa' ? 0xf4f1ec : 0x9a6a45, roughness: material === 'tecido' ? 0.95 : material === 'courino' ? 0.6 : 0.35, metalness: 0 });
+
+  /** painel da arte do cliente como material (JPEG no GLB, para o arquivo não ficar pesado) */
+  const painel = async (url) => {
+    if (!url) return null;
+    const img = await carregarImagem(url);
+    const t = new THREE.Texture(img);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.mimeType = 'image/jpeg'; t.needsUpdate = true;
+    // as bordas da placa (onde a capa dobra) ficam na cor média da arte, não em branco
+    const p1 = document.createElement('canvas'); p1.width = p1.height = 1;
+    const g1 = p1.getContext('2d');
+    g1.drawImage(img, 0, 0, 1, 1);
+    const [rr, gg, bb] = g1.getImageData(0, 0, 1, 1).data;
+    const rough = material === 'capa' ? 0.35 : 0.6;
+    return { face: new THREE.MeshStandardMaterial({ map: t, roughness: rough }), borda: new THREE.MeshStandardMaterial({ color: new THREE.Color(`rgb(${rr},${gg},${bb})`), roughness: rough }) };
+  };
+  const [arteFrente, arteTras, arteLombada] = await Promise.all([painel(arte.frente), painel(arte.tras), painel(arte.lombada)]);
+  // gravação a laser: o desenho (transparente) numa película colada na frente, por cima do couríno/tecido
+  let gravacao = null;
+  if (arte.gravacao) {
+    const img = await carregarImagem(arte.gravacao);
+    const t = new THREE.Texture(img);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true;
+    gravacao = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.05, roughness: 0.95, metalness: 0 }));
+  }
+  const frente = arteFrente ? arteFrente.face : capa;
+
+  // as folhas vistas de lado: listras finas, uma por folha
+  const cvp = document.createElement('canvas');
+  cvp.width = 256; cvp.height = 8;
+  const gp = cvp.getContext('2d');
+  gp.fillStyle = '#f7f5f0'; gp.fillRect(0, 0, 256, 8);
+  gp.fillStyle = '#d9d4ca';
+  for (let i = 0; i < 256; i += 8) gp.fillRect(i, 0, 1, 8);
+  const listras = new THREE.CanvasTexture(cvp);
+  listras.colorSpace = THREE.SRGBColorSpace;
+  listras.wrapS = listras.wrapT = THREE.RepeatWrapping;
+  const lado = new THREE.MeshStandardMaterial({ map: listras, roughness: 0.9 });
+  listras.repeat.set(md.folhas / 32, 1);
+  const branco = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.9 });
+
+  const grupo = new THREE.Group();
+  const r = 0.12 * CM;
+  // lombada à esquerda (como o álbum é aberto) e as duas capas encostadas nela, sem uma peça entrar na outra
+  const L = P * 1.6;
+  const bL = (arteLombada ?? arteFrente)?.borda ?? capa;
+  const lombada = new THREE.Mesh(new RoundedBoxGeometry(L, H, T, 4, r * 1.5), arteLombada ? [bL, arteLombada.face, bL, bL, bL, bL] : arteFrente ? bL : capa);
+  lombada.position.x = -W / 2 + L / 2;
+  const Wp = W - L;
+  const bF = arteFrente?.borda ?? capa;
+  const frenteM = new THREE.Mesh(new RoundedBoxGeometry(Wp, H, P, 3, r), frente !== capa ? [bF, bF, bF, bF, frente, bF] : capa);
+  frenteM.position.set(-W / 2 + L + Wp / 2, 0, T / 2 - P / 2);
+  const bT = (arteTras ?? arteFrente)?.borda ?? capa;
+  const tras = new THREE.Mesh(new RoundedBoxGeometry(Wp, H, P, 3, r), arteTras ? [bT, bT, bT, bT, bT, arteTras.face] : arteFrente ? bT : capa);
+  tras.position.set(-W / 2 + L + Wp / 2, 0, -T / 2 + P / 2);
+  // o miolo fica entre as capas, encostado na lombada, e entra um pouco para dentro nos lados abertos
+  const mW = Wp - 0.3 * CM, mH = H - 0.8 * CM, mT = T - 2 * P - 0.02 * CM;
+  const miolo = new THREE.Mesh(new THREE.BoxGeometry(mW, mH, mT), [lado, branco, lado, lado, branco, branco]);
+  miolo.position.x = -W / 2 + L + mW / 2;
+  // nas faces de cima e de baixo as listras precisam correr no outro sentido
+  const uv = miolo.geometry.attributes.uv;
+  for (const face of [2, 3]) for (let k = 0; k < 4; k++) { const i = face * 4 + k; uv.setXY(i, uv.getY(i), uv.getX(i)); }
+  grupo.add(frenteM, tras, lombada, miolo);
+  if (gravacao) {
+    gravacao.scale.set(Wp, H, 1);
+    gravacao.position.set(-W / 2 + L + Wp / 2, 0, T / 2 + 0.03 * CM);
+    grupo.add(gravacao);
+  }
+  grupo.position.y = H / 2;   // em pé, apoiado na mesa
+  const cena = new THREE.Scene();
+  cena.add(grupo);
+  const out = await new GLTFExporter().parseAsync(cena, { binary: true, maxTextureSize: 2048 });
+  return new Blob([out], { type: 'model/gltf-binary' });
+}
+
+async function mostrar({ material, nome, arte }) {
+  aviso('Montando o álbum em 3D…');
+  try {
+    await import('https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js');
+    const url = URL.createObjectURL(await montarGlb({ material, arte }));
+    urls.push(url);
+    const palco = document.getElementById('palco');
+    let mv = palco.querySelector('model-viewer');
+    if (!mv) {
+      mv = document.createElement('model-viewer');
+      for (const [k, v] of Object.entries({
+        'camera-controls': '', 'auto-rotate': '', 'auto-rotate-delay': '1500', 'rotation-per-second': '20deg',
+        'shadow-intensity': '1', 'shadow-softness': '0.8', 'environment-image': 'neutral', exposure: '1.05',
+        'camera-orbit': '25deg 75deg auto', 'field-of-view': '22deg', 'interaction-prompt': 'none', 'touch-action': 'pan-y',
+        ar: '', 'ar-modes': 'webxr quick-look', 'ar-placement': 'floor', 'ar-scale': 'fixed',
+      })) mv.setAttribute(k, v);
+      const botao = document.createElement('button');
+      botao.slot = 'ar-button'; botao.className = 'a3d-ar'; botao.textContent = 'Ver na sua mesa';
+      mv.appendChild(botao);
+      palco.appendChild(mv);
+    }
+    mv.setAttribute('alt', nome);
+    mv.src = url;
+    const md = medidas(arte);
+    document.getElementById('medidas').textContent = 'Arraste para girar · cerca de ' + fmt(md.largura) + ' × ' + fmt(md.altura) + ' × ' + fmt(md.espessura) + ' cm';
+    aviso('');
+  } catch (e) {
+    console.error('album 3d', e);
+    aviso('Não deu para mostrar o 3D neste aparelho.');
+  }
+}
+
+const url = (b) => { if (!(b instanceof Blob)) return null; const u = URL.createObjectURL(b); urls.push(u); return u; };
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin) return;
+  const m = e.data;
+  if (!m || m.tipo !== 'apf-capa-3d' || !(m.frente instanceof Blob || m.gravacao instanceof Blob)) return;
+  const material = m.material === 'courino' || m.material === 'tecido' ? m.material : 'capa';
+  const nome = typeof m.nome === 'string' ? m.nome : 'Sua capa em 3D';
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 1);
+  mostrar({ material, nome, arte: { frente: url(m.frente), gravacao: url(m.gravacao), tras: url(m.tras), lombada: url(m.lombada), larguraCm: n(m.larguraCm), alturaCm: n(m.alturaCm), lombadaCm: n(m.lombadaCm) } });
+});
+window.addEventListener('pagehide', () => urls.forEach((u) => URL.revokeObjectURL(u)));
+// Link da vendedora (/capa-3d.html?id=...): a arte vem do servidor, não do editor.
+const idLink = new URLSearchParams(location.search).get('id');
+if (idLink) {
+  document.body.classList.add('link');
+  (async () => {
+    try {
+      const r = await fetch('/api/mockup-3d?id=' + encodeURIComponent(idLink));
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !d || !d.frente) throw new Error((d && d.error) || 'Esse link não existe mais.');
+      const nome = typeof d.nome === 'string' ? d.nome : 'Seu álbum em 3D';
+      document.title = nome;
+      document.getElementById('titulo').textContent = nome;
+      mostrar({ material: 'capa', nome, arte: { frente: d.frente, tras: d.tras, lombada: d.lombada, gravacao: null, larguraCm: d.larguraCm, alturaCm: d.alturaCm, lombadaCm: d.lombadaCm } });
+    } catch (e) { aviso(e.message); }
+  })();
+} else if (window.parent && window.parent !== window) {
+  // aberto pelo editor: avisa que já pode mandar a arte
+  window.parent.postMessage({ tipo: 'apf-capa-3d-pronto' }, location.origin);
+} else {
+  aviso('Abra esta página pelo editor ou pelo link que a vendedora mandou.');
+}
+</script>
+</body>
+</html>
