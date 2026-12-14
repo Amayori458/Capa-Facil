@@ -1188,6 +1188,8 @@
 const LOJA = new URLSearchParams(location.search).get('projeto') || null;
 if (LOJA) { document.documentElement.setAttribute('data-theme', 'light'); document.documentElement.classList.add('loja'); }
 // ?projeto=demo&gabarito=<id> só em localhost: abre o editor sem conta, sem salvar (para testar o layout).
+/* kit do Monte seu álbum (álbum + fotos reveladas): depois de aprovar, o cliente segue para enviar as fotos (lib/kit-album.ts) */
+const LOJA_KIT = (() => { try { const k = LOJA && JSON.parse(localStorage.getItem('apf:kit:' + LOJA) || 'null'); return k && k.t && k.qtd ? k : null; } catch (e) { return null; } })();
 const LOJA_DEMO = LOJA === 'demo' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 let lojaInfo = null;          // { voltar, whatsapp, versao, nome }
 let lojaSalvarTimer = null;
@@ -1257,7 +1259,7 @@ async function lojaAprovar(){
     if (!fim.ok) throw new Error((r && r.erro) || 'não conseguimos aprovar a capa');
     localStorage.removeItem(draftKey(gabarito.id));
     const doPedido = lojaInfo && lojaInfo.voltar && lojaInfo.voltar.indexOf('/painel/pedido/') === 0;
-    showToast(doPedido ? 'Capa ajustada! A arte nova vai para a produção…' : 'Capa aprovada! Levando para o carrinho…', 'success');
+    showToast(doPedido ? 'Capa ajustada! A arte nova vai para a produção…' : LOJA_KIT ? 'Capa aprovada! Agora as fotos…' : 'Capa aprovada! Levando para o carrinho…', 'success');
     location.href = doPedido ? lojaInfo.voltar : '/montar/' + LOJA;
   } catch (err) {
     showToast(err.message, 'error');
@@ -1509,7 +1511,7 @@ async function lojaBoot(){
   bm.addEventListener('click', lojaBaixarMockup);
   const b3 = document.getElementById('btn-ver-3d');
   if (g.product !== 'caixa') { b3.innerHTML = icon('eye') + ' Ver em 3D'; b3.hidden = false; b3.addEventListener('click', lojaVer3D); }
-  exp.setAttribute('data-tooltip', 'Gera a arte final e coloca o produto no carrinho');
+  exp.setAttribute('data-tooltip', LOJA_KIT ? 'Gera a arte final e segue para enviar as fotos' : 'Gera a arte final e coloca o produto no carrinho');
   const doc = r.documento && r.documento.formato === 'capa-facil' && Array.isArray(r.documento.layers) ? r.documento : null;
   if (doc) { lojaUltimoSalvo = JSON.stringify(doc); openEditor(g, doc.coverMode, doc); }
   else if (localStorage.getItem(draftKey(g.id))) openEditor(g);
@@ -2592,7 +2594,8 @@ function renderGuidedStepTexto(){
     '<div class="prop-row"><div><label>Fonte</label>' + fontPickerButtonHtml('guided-spine-text-font', spineText.font) + '</div></div>' +
     '<div class="prop-row"><div><label>Tamanho (mm)</label><input type="number" id="guided-spine-text-size" min="4" max="' + Math.round(gabarito.spine) + '" step="0.5" value="' + spineText.size + '"></div>' +
     '<div><label>Cor</label>' + colorSwatchHtml('guided-spine-text-color', spineText.color) + '</div></div>' +
-    '<p class="hint">Arraste o texto no dorso, no meio da tela, pra colocar onde quiser — texto, fonte, tamanho e cor são seus.</p>' +
+    '<div class="prop-row"><div><label>Posição no dorso (de cima pra baixo)</label><input type="range" id="guided-spine-text-pos" min="0" max="100" step="1" value="' + Math.round(spineTextPosPct(spineText)) + '"></div></div>' +
+    '<p class="hint">Mova pela barra acima ou arraste o texto no dorso, no meio da tela — texto, fonte, tamanho e cor são seus.</p>' +
     '<div class="divider-tiny"></div>' +
     '<label class="checkline"><input type="checkbox" id="guided-cover-text-toggle"' + (guidedWantsCoverText ? ' checked' : '') + '> Quero um texto na capa</label>';
   if (guidedWantsCoverText) {
@@ -2606,8 +2609,30 @@ function renderGuidedStepTexto(){
   }
   return { body, nextDisabled: false };
 }
+// Faixa vertical em que o texto do dorso pode andar (centro do texto, em mm), entre as dobras de cima e de baixo.
+// Usada pela barra "Posição no dorso": no celular é bem mais fácil que acertar o dedo no dorso estreito.
+function spineTextVRange(layer){
+  const g = gabarito;
+  const b = layerBBox(layer);
+  const r = (layer.rotation || 0) * Math.PI / 180;
+  const alto = Math.abs(b.w * Math.sin(r)) + Math.abs(b.h * Math.cos(r));
+  const top = foldTopo(g), bottom = g.h - foldBase(g);
+  const min = top + alto / 2, max = Math.max(min, bottom - alto / 2);
+  return { min, max, cy: b.y + b.h / 2 };
+}
+function spineTextPosPct(layer){
+  const r = spineTextVRange(layer);
+  return r.max > r.min ? clamp((r.cy - r.min) / (r.max - r.min) * 100, 0, 100) : 50;
+}
+function setSpineTextPosPct(layer, pct){
+  const r = spineTextVRange(layer);
+  layer.y += (r.min + (r.max - r.min) * pct / 100) - r.cy;
+}
 function wireGuidedStepTexto(){
   const spineText = layers.find(l => l.type === 'text' && l.spine);
+  const sp = document.getElementById('guided-spine-text-pos');
+  sp.addEventListener('input', e => { setSpineTextPosPct(spineText, +e.target.value); render(); });
+  sp.addEventListener('change', () => afterMutate());
   const sc = document.getElementById('guided-spine-text-content');
   sc.addEventListener('input', e => { spineText.content = e.target.value; render(); });
   sc.addEventListener('change', () => afterMutate());
@@ -2637,8 +2662,8 @@ function renderGuidedStepRevisao(){
   const approval = needsApprovalFlow();
   const body =
     '<p class="hint">Confira o álbum no centro da tela. Quando estiver do jeito que você quer, finalize o pedido abaixo.</p>' +
-    '<button class="btn primary" id="guided-finish-order" style="width:100%">' + (LOJA ? 'Aprovar capa e adicionar ao carrinho' : approval ? 'Enviar para aprovação' : 'Finalizar pedido') + '</button>' +
-    '<p class="hint">' + (LOJA ? 'A gente imprime exatamente o que está na tela. Depois é só fechar o pedido no carrinho.' : approval ? 'Gera um mockup e manda para aprovação antes da produção.' : 'Registra o pedido e gera o arquivo pra impressão.') + '</p>' +
+    '<button class="btn primary" id="guided-finish-order" style="width:100%">' + (LOJA ? (LOJA_KIT ? 'Aprovar capa e enviar as fotos' : 'Aprovar capa e adicionar ao carrinho') : approval ? 'Enviar para aprovação' : 'Finalizar pedido') + '</button>' +
+    '<p class="hint">' + (LOJA ? (LOJA_KIT ? 'A gente imprime exatamente o que está na tela. Em seguida você envia as ' + LOJA_KIT.qtd + ' fotos ' + LOJA_KIT.t + ' e fecha o pedido.' : 'A gente imprime exatamente o que está na tela. Depois é só fechar o pedido no carrinho.') : approval ? 'Gera um mockup e manda para aprovação antes da produção.' : 'Registra o pedido e gera o arquivo pra impressão.') + '</p>' +
     ('<div class="divider-tiny"></div>' +
       (lojaTem3D() ? '<button class="btn" id="guided-ver-3d" style="width:100%">' + icon('eye') + ' Ver meu álbum em 3D</button>' +
         '<p class="hint">Gire o álbum pronto com a sua capa e, no celular, veja ele em cima da sua mesa.</p>' : '') +
@@ -4079,7 +4104,7 @@ function drawSelection(c, layer){
     c.fillStyle = '#ffffff'; c.strokeStyle = getCss('--accent-strong'); c.lineWidth = 1.4;
     handles.forEach(p => { c.beginPath(); c.rect(p.x-5,p.y-5,10,10); c.fill(); c.stroke(); });
   }
-  if (layer.type === 'text' || layer.type === 'shape' || layer.type === 'icon' || layer.type === 'gradient') {
+  if ((layer.type === 'text' && !layer.spine) || layer.type === 'shape' || layer.type === 'icon' || layer.type === 'gradient') {
     const hp = rotateHandlePoint(b);
     c.beginPath(); c.moveTo(b.x + b.w/2, b.y); c.lineTo(hp.x, hp.y);
     c.strokeStyle = getCss('--accent-strong'); c.lineWidth = 1.4; c.stroke();
@@ -5925,7 +5950,7 @@ function startCanvasPan(evt){
   canvasPanDrag = { startClientX: evt.clientX, startClientY: evt.clientY, startPanX: panX, startPanY: panY };
   document.getElementById('canvas-area').classList.add('grabbing');
 }
-document.getElementById('canvas-area').addEventListener('mousedown', (evt) => {
+document.getElementById('canvas-area').addEventListener('pointerdown', (evt) => {
   if (evt.target === stage) return; // o próprio stage já trata isso (space/meio-clique) antes da lógica de camadas
   if (evt.button === 1 || spacePanActive) startCanvasPan(evt);
 });
@@ -5962,6 +5987,9 @@ function hitLayer(pt){
 }
 function hitRotateHandle(sel, pt){
   if (!sel || (sel.type !== 'text' && sel.type !== 'shape' && sel.type !== 'icon' && sel.type !== 'gradient')) return false;
+  // Texto do dorso fica sempre em pé: no dorso estreito a alça ↻ caía em cima do texto e quem tentava
+  // arrastar acabava girando (a rotação continua no campo "Rotação" do painel).
+  if (sel.type === 'text' && sel.spine) return false;
   const b = layerBBoxScaled(sel, mm);
   const hp = rotateHandlePoint(b);
   const cx = b.x + b.w/2, cy = b.y + b.h/2;
@@ -6001,7 +6029,7 @@ function clampImageOffset(layer){
   layer.imgOffsetY = clamp(layer.imgOffsetY||0, -maxY, maxY);
 }
 
-stage.addEventListener('mousedown', (evt) => {
+stage.addEventListener('pointerdown', (evt) => {
   if (evt.button === 1 || spacePanActive) { startCanvasPan(evt); return; }
   const pt = clientToMm(evt);
   const sel = layers.find(l => l.id === selectedId);
@@ -6030,7 +6058,7 @@ stage.addEventListener('mousedown', (evt) => {
     selectLayer(null);
   }
 });
-window.addEventListener('mousemove', (evt) => {
+window.addEventListener('pointermove', (evt) => {
   if (canvasPanDrag) {
     panX = canvasPanDrag.startPanX + (evt.clientX - canvasPanDrag.startClientX);
     panY = canvasPanDrag.startPanY + (evt.clientY - canvasPanDrag.startClientY);
@@ -6072,12 +6100,16 @@ window.addEventListener('mousemove', (evt) => {
     afterMutateLight();
   }
 });
-window.addEventListener('mouseup', () => {
+function fimDoArraste(){
   if (canvasPanDrag) { canvasPanDrag = null; document.getElementById('canvas-area').classList.remove('grabbing'); return; }
   activeSnapGuides = [];
   if (drag) { pushHistory(); runValidation(); render(); renderPropsPanel(); if (guidedMode) renderGuidedPanel(); }
   drag = null;
-});
+}
+// Eventos de ponteiro (e não de mouse): no celular o dedo não gera mousemove, então nada se arrastava
+// na tela — a cliente não conseguia tirar o texto do dorso do lugar (14/12/2026).
+window.addEventListener('pointerup', fimDoArraste);
+window.addEventListener('pointercancel', fimDoArraste);
 
 // Fotos de câmera/celular modernos chegam com vários MB (4000-8000px) — guardadas cruas no
 // design_json (JSON, indo pro banco a cada salvamento) isso passa fácil do limite de tamanho de
