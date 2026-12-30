@@ -923,8 +923,9 @@ window.LaserEditor = (() => {
 
     /* ---- controles ---- */
     const busy = async (button, job) => {
-      if (button) button.disabled = true;
-      try { await job(); } catch (err) { setStatus(err.message, 'error'); } finally { if (button) button.disabled = false; }
+      const comFoco = button && document.activeElement === button;
+      if (button) { button.disabled = true; button.classList.add('is-loading'); button.setAttribute('aria-busy', 'true'); }
+      try { await job(); } catch (err) { setStatus(err.message, 'error'); } finally { if (button) { button.disabled = false; button.classList.remove('is-loading'); button.removeAttribute('aria-busy'); if (comFoco && document.activeElement === document.body) button.focus(); } }
     };
     host.addEventListener('click', async e => {
       const t = e.target;

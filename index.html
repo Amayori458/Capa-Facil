@@ -778,6 +778,15 @@
     border:2px solid currentColor; border-right-color:transparent; border-radius:50%; opacity:.55;
     animation:spin .6s linear infinite;
   }
+  .enfeite-swatch.is-loading{ border-color:var(--accent); cursor:progress; }
+  .enfeite-swatch.is-loading img{ opacity:.3; }
+  .enfeite-swatch.is-loading::after{
+    content:""; position:absolute; left:50%; top:50%; width:16px; height:16px; margin:-8px 0 0 -8px;
+    border:2px solid var(--accent); border-right-color:transparent; border-radius:50%; animation:spin .6s linear infinite;
+  }
+  /* foto sendo preparada: aviso por cima do quadro da capa */
+  .aviso-quadro{ position:absolute; inset:0; z-index:15; display:flex; align-items:center; justify-content:center; color:var(--accent-strong); font-weight:600; font-size:15px; pointer-events:none; }
+  .aviso-quadro:not(:empty){ background:var(--accent-tint); opacity:.92; }
 
   /* ---- Skeleton loading (substitui "Carregando…" cru) ---- */
   .skeleton{ position:relative; overflow:hidden; background:var(--surface-2) !important; border-radius:6px; color:transparent !important; border-color:transparent !important; box-shadow:none !important; }
@@ -858,7 +867,7 @@
   .mockup-card:hover{ border-color:var(--accent); box-shadow:0 10px 26px rgba(0,0,0,.1), 0 2px 8px rgba(0,0,0,.06); }
 
   @media (prefers-reduced-motion:reduce){
-    .icon, .stagger-item, .skeleton::after, .cover-loader .cl-photo, .btn.is-loading::after{ animation:none !important; }
+    .icon, .stagger-item, .skeleton::after, .cover-loader .cl-photo, .btn.is-loading::before, .enfeite-swatch.is-loading::after{ animation:none !important; }
   }
 
 </style>
@@ -1001,6 +1010,7 @@
             <div class="panel-actions" style="margin-top:6px">
               <button class="btn" id="btn-add-photo" style="width:100%">＋ Adicionar foto</button>
             </div>
+            <p class="form-error" id="erro-foto" style="color:var(--danger)"></p>
             <input type="file" id="file-photo" accept="image/*" hidden>
           </div>
         </div>
@@ -1032,6 +1042,7 @@
       <!-- CENTER: canvas -->
       <div class="canvas-area" id="canvas-area">
         <div class="zone-labels" id="zone-labels"></div>
+        <div class="aviso-quadro" id="aviso-quadro" role="status"></div>
         <canvas id="stage" width="100" height="100"></canvas>
         <div class="issues-drawer" id="issues-drawer">
           <div class="ih"><h3>Validação</h3><button class="btn ghost icon small" id="btn-close-issues" data-tooltip="Fechar" aria-label="Fechar">✕</button></div>
@@ -1199,14 +1210,18 @@ function skeletonCards(n){
 /* ---- Botão em estado de carregamento (spinner inline + texto opcional) ---- */
 function setBtnLoading(btn, loading, loadingText){
   if (loading) {
-    if (btn.dataset.origHtml === undefined) btn.dataset.origHtml = btn.innerHTML;
+    if (btn.dataset.origHtml === undefined) { btn.dataset.origHtml = btn.innerHTML; if (document.activeElement === btn) btn.dataset.tinhaFoco = '1'; }
     btn.classList.add('is-loading');
+    btn.setAttribute('aria-busy', 'true');
     btn.disabled = true;
     if (loadingText) btn.textContent = loadingText;
   } else {
     btn.classList.remove('is-loading');
     btn.disabled = false;
+    btn.removeAttribute('aria-busy');
     if (btn.dataset.origHtml !== undefined) { btn.innerHTML = btn.dataset.origHtml; delete btn.dataset.origHtml; }
+    // travar o botão tira o foco dele: devolve, para quem usa teclado não voltar ao começo da página
+    if (btn.dataset.tinhaFoco) { delete btn.dataset.tinhaFoco; if (document.activeElement === document.body) btn.focus(); }
   }
 }
 
@@ -1440,6 +1455,19 @@ let guidedMode = false;
 let guidedStep = 0;
 let currentPedidoId = null;
 let currentPedidoStatus = null;
+let pedidoNumeroOriginal = '';   // número do pedido aberto para edição
+// Marca do envio, guardada junto com a arte: se a mesma arte chegar de novo (segundo clique, internet que caiu
+// depois de o servidor gravar), o servidor atualiza o pedido em vez de criar outro. Número novo = pedido novo.
+let envioAtual = { id: '', numero: '' };
+function idDoEnvio(){
+  const numero = pedido.trim();
+  if (!envioAtual.id || envioAtual.numero !== numero) envioAtual = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 12), numero };
+  return envioAtual.id;
+}
+// Pedido aberto para edição: o envio atualiza ele mesmo. Com outro número, ou se já foi para a produção, vira um pedido novo.
+function pedidoParaAtualizar(){
+  return currentPedidoId && currentPedidoStatus !== 'producao' && pedido.trim() === pedidoNumeroOriginal ? currentPedidoId : null;
+}
 let vendedoraClientesCache = null;
 let selectedClienteId = null;
 
@@ -1687,9 +1715,12 @@ function openEditor(g, modeChoice, overrideData, pedidoMeta){
   gabarito = g;
   currentPedidoId = (pedidoMeta && pedidoMeta.id) || null;
   currentPedidoStatus = (pedidoMeta && pedidoMeta.status) || null;
-  selectedClienteId = null;
-  document.getElementById('btn-cliente-picker').setAttribute('data-value', '');
-  document.getElementById('btn-cliente-picker-label').textContent = 'Selecionar…';
+  pedidoNumeroOriginal = '';
+  envioAtual = { id: '', numero: '' };
+  // editar um pedido já traz o cliente dele
+  selectedClienteId = (pedidoMeta && pedidoMeta.clienteId) || null;
+  document.getElementById('btn-cliente-picker').setAttribute('data-value', selectedClienteId || '');
+  document.getElementById('btn-cliente-picker-label').textContent = (selectedClienteId && pedidoMeta.clienteNome) || (selectedClienteId ? 'Cliente do pedido' : 'Selecionar…');
   const saved = overrideData ? null : localStorage.getItem(draftKey(g.id));
   let restoreGuidedMode = false, restoreGuidedStep = 0;
   if (overrideData || saved) {
@@ -1710,6 +1741,7 @@ function openEditor(g, modeChoice, overrideData, pedidoMeta){
     pedido = '';
     coverMode = modeChoice || 'covers';
   }
+  if (currentPedidoId) pedidoNumeroOriginal = (pedidoMeta.numero || pedido || '').trim();
   // cliente nunca digita o número do pedido — geramos automaticamente pra não confundir.
   const isClienteSession = !!(currentUser && currentUser.role === 'cliente');
   if (isClienteSession && !pedido) pedido = 'P' + Date.now().toString().slice(-6);
@@ -1893,11 +1925,11 @@ function renderGuidedStepFotos(){
         '<div class="prop-row" style="width:100%"><div style="flex:1"><label>Zoom (' + (layer.imgScale||1).toFixed(2) + '×)</label><input type="range" id="guided-photo-zoom-' + role + '" min="0.5" max="3" step="0.02" value="' + (layer.imgScale||1) + '"></div></div>' +
         '<p class="hint">' + (active ? 'Arraste a foto no quadro central, no meio da tela, pra reposicionar.' : 'Clique na foto pra poder arrastá-la no quadro central.') + '</p>' +
         '<div style="display:flex;gap:6px;width:100%"><button class="btn small" style="flex:1" data-photo-role="' + role + '">Trocar foto</button>' +
-        '<button class="btn small" style="flex:1" data-reset-role="' + role + '">Repor automático</button></div>' +
+        '<button class="btn small" style="flex:1" data-reset-role="' + role + '">Repor automático</button></div>' + erroDaFotoHtml(role) +
         '</div>';
       return html;
     }
-    return '<div class="guided-photo-slot"><p class="hint-label">' + escapeHtml(label) + '</p><button class="btn primary small" data-photo-role="' + role + '">Escolher foto</button></div>';
+    return '<div class="guided-photo-slot"><p class="hint-label">' + escapeHtml(label) + '</p><button class="btn primary small" data-photo-role="' + role + '">Escolher foto</button>' + erroDaFotoHtml(role) + '</div>';
   }
   const body = '<p class="hint">Escolha a foto da capa e da contracapa — cada uma preenche o painel inteiro. Ajuste o zoom e arraste a foto ativa (contorno destacado) pra deixar o que importa bem posicionado.</p>' +
     slot('front', 'Foto da capa', front) + slot('back', 'Foto da contracapa', back);
@@ -2019,7 +2051,7 @@ function wireGuidedStepIcone(){
     afterMutate();
   });
   document.querySelectorAll('[data-icon-url]').forEach(btn => {
-    btn.addEventListener('click', () => addSpineSiteIconLayer(btn.getAttribute('data-icon-url')));
+    btn.addEventListener('click', () => addSpineSiteIconLayer(btn.getAttribute('data-icon-url'), btn));
   });
   wireColorSwatch('guided-icon-color', hex => {
     const iconLayer = layers.find(l => l.spine && (l.type === 'icon' || l.type === 'shape') && l.name === 'Ícone do dorso');
@@ -2141,7 +2173,7 @@ async function flagPedidoForHelp(){
   try {
     const bodyText = await fitPayload(() => ({
       numeroPedido: pedido.trim(), gabaritoId: gabarito.id, gabaritoLabel: gabarito.label, nomeArquivo: null, precisaAjuda: true,
-      designJson: { layers: layers.map(l => { const c = Object.assign({}, l); delete c._img; return c; }), background, pedido, coverMode },
+      designJson: { layers: layers.map(l => { const c = Object.assign({}, l); delete c._img; return c; }), background, pedido, coverMode, envioId: idDoEnvio() },
     }));
     await apiFetch('/api/pedidos', { method: 'POST', body: bodyText });
     showToast('Pedido marcado — nossa equipe vai entrar em contato.', 'success');
@@ -2804,11 +2836,23 @@ function addIconLayer(src, natW, natH, label){
   afterMutate();
 }
 let SITE_ICONS = [];
-function addSiteIconLayer(url, label){
+// Ícone tocado: o botão mostra na hora que está trabalhando, e toques repetidos não colocam vários.
+let iconeBaixando = false, ultimoIcone = { url:'', em:0 };
+function baixarIcone(url, btn, pronto){
+  if (iconeBaixando || (ultimoIcone.url === url && Date.now() - ultimoIcone.em < 500)) return;   // 500 ms: segundo toque do clique duplo
+  iconeBaixando = true;
+  if (btn) { btn.classList.add('is-loading'); btn.setAttribute('aria-busy', 'true'); }
+  const fim = () => {
+    iconeBaixando = false; ultimoIcone = { url, em: Date.now() };
+    if (btn) { btn.classList.remove('is-loading'); btn.removeAttribute('aria-busy'); }
+  };
   const img = new Image();
-  img.onload = () => addIconLayer(url, img.naturalWidth, img.naturalHeight, label);
-  img.onerror = () => showToast('Não foi possível carregar esse ícone.');
+  img.onload = () => { fim(); if (gabarito) pronto(img); };
+  img.onerror = () => { fim(); ultimoIcone.em = 0; showToast('Não foi possível carregar esse ícone. Confira a internet e toque nele de novo.', 'error'); };
   img.src = url;
+}
+function addSiteIconLayer(url, label, btn){
+  baixarIcone(url, btn, img => addIconLayer(url, img.naturalWidth, img.naturalHeight, label));
 }
 
 /* ============================== FAVORITOS (fontes e ícones) ============================== */
@@ -3169,11 +3213,11 @@ function updateValidationChip(){
   label.textContent = issues.length === 0 ? 'Pronta para exportar'
     : blocking ? issues.filter(i=>i.level==='error').length + ' problema(s) bloqueando'
     : issues.length + ' aviso(s)';
-  document.getElementById('btn-export').disabled = blocking;
+  document.getElementById('btn-export').disabled = blocking || enviandoArte;
   const approvalBtn = document.getElementById('btn-submit-approval');
-  if (approvalBtn) approvalBtn.disabled = blocking;
+  if (approvalBtn) approvalBtn.disabled = blocking || enviandoArte;
   const guidedFinish = document.getElementById('guided-finish-order');
-  if (guidedFinish) guidedFinish.disabled = blocking;
+  if (guidedFinish) guidedFinish.disabled = blocking || enviandoArte;
 }
 function renderIssuesList(){
   const el = document.getElementById('issues-list');
@@ -3342,11 +3386,8 @@ function addSpineIconLayer(iconSpec){
   selectedId = layer.id;
   afterMutate();
 }
-function addSpineSiteIconLayer(url){
-  const img = new Image();
-  img.onload = () => addSpineIconLayer({ url, natW: img.naturalWidth, natH: img.naturalHeight });
-  img.onerror = () => showToast('Não foi possível carregar esse ícone.');
-  img.src = url;
+function addSpineSiteIconLayer(url, btn){
+  baixarIcone(url, btn, img => addSpineIconLayer({ url, natW: img.naturalWidth, natH: img.naturalHeight }));
 }
 // Pra quando o cliente já manda uma arte pronta pro dorso — preenche o dorso inteiro (mesmo
 // mecanismo de "cobrir sem distorcer" das fotos de capa/contracapa), não é só um ícone pequeno.
@@ -3593,17 +3634,7 @@ function wireFundoPanel(){
     spineArtInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = async () => {
-          const r = await downscaleImageIfNeeded(img, PHOTO_MAX_DIM);
-          addSpineArtLayer(r.src, r.w, r.h);
-        };
-        img.onerror = () => showToast('Não foi possível ler esse arquivo como imagem.');
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
+      prepararFoto(file, null, r => addSpineArtLayer(r.src, r.w, r.h));
       e.target.value = '';
     });
   }
@@ -3696,11 +3727,11 @@ function renderEnfeitesPanel(){
   });
 
   document.querySelectorAll('#spine-icon-picker [data-spine-url]').forEach(btn => {
-    btn.addEventListener('click', () => addSpineSiteIconLayer(btn.getAttribute('data-spine-url')));
+    btn.addEventListener('click', () => addSpineSiteIconLayer(btn.getAttribute('data-spine-url'), btn));
   });
 
   document.querySelectorAll('.site-icon-grid button').forEach(btn => {
-    btn.addEventListener('click', () => addSiteIconLayer(btn.getAttribute('data-url'), btn.getAttribute('data-nome')));
+    btn.addEventListener('click', () => addSiteIconLayer(btn.getAttribute('data-url'), btn.getAttribute('data-nome'), btn));
   });
   document.querySelectorAll('[data-fav-icon]').forEach(el => {
     el.addEventListener('click', (e) => {
@@ -4087,7 +4118,12 @@ function openClientePicker(anchorEl, currentValue, onSelect){
 }
 document.getElementById('btn-cliente-picker').addEventListener('click', async () => {
   const btn = document.getElementById('btn-cliente-picker');
-  await loadVendedoraClientesForPicker();
+  if (btn.disabled) return;
+  if (!vendedoraClientesCache) {
+    setBtnLoading(btn, true, 'Carregando…');
+    await loadVendedoraClientesForPicker();
+    setBtnLoading(btn, false);
+  }
   openClientePicker(btn, selectedClienteId, (id, cliente) => {
     selectedClienteId = id;
     btn.setAttribute('data-value', id);
@@ -4842,7 +4878,7 @@ function clampImageOffset(layer){
   layer.imgOffsetY = clamp(layer.imgOffsetY||0, -maxY, maxY);
 }
 
-stage.addEventListener('mousedown', (evt) => {
+stage.addEventListener('pointerdown', (evt) => {
   if (evt.button === 1 || spacePanActive) { startCanvasPan(evt); return; }
   const pt = clientToMm(evt);
   const sel = layers.find(l => l.id === selectedId);
@@ -4871,7 +4907,7 @@ stage.addEventListener('mousedown', (evt) => {
     selectLayer(null);
   }
 });
-window.addEventListener('mousemove', (evt) => {
+window.addEventListener('pointermove', (evt) => {
   if (canvasPanDrag) {
     panX = canvasPanDrag.startPanX + (evt.clientX - canvasPanDrag.startClientX);
     panY = canvasPanDrag.startPanY + (evt.clientY - canvasPanDrag.startClientY);
@@ -4913,12 +4949,15 @@ window.addEventListener('mousemove', (evt) => {
     afterMutateLight();
   }
 });
-window.addEventListener('mouseup', () => {
+function fimDoArraste(){
   if (canvasPanDrag) { canvasPanDrag = null; document.getElementById('canvas-area').classList.remove('grabbing'); return; }
   activeSnapGuides = [];
   if (drag) { pushHistory(); runValidation(); render(); renderPropsPanel(); if (guidedMode) renderGuidedPanel(); }
   drag = null;
-});
+}
+// Eventos de ponteiro (e não de mouse): no celular o dedo não gera mousemove, então nada se arrastava na tela.
+window.addEventListener('pointerup', fimDoArraste);
+window.addEventListener('pointercancel', fimDoArraste);
 
 // Fotos de câmera/celular modernos chegam com vários MB (4000-8000px) — guardadas cruas no
 // design_json (JSON, indo pro banco a cada salvamento) isso passa fácil do limite de tamanho de
@@ -5014,28 +5053,53 @@ async function fitPayload(makeBody){
   throw new Error('as fotos e ícones deste pedido estão pesados demais para enviar. Troque as fotos por versões menores (ou remova algum ícone importado) e tente de novo.');
 }
 function handlePhotoFile(file){
-  if (!file || !file.type.startsWith('image/')) { showToast('Solte uma imagem (JPG, PNG…).', 'error'); return; }
+  if (!file) return;
+  // o destino é o do momento da escolha: a pessoa pode mexer em outra coisa enquanto a foto é preparada
+  const trocarId = pendingReplaceId, role = pendingReplaceId ? null : pendingRole;
+  pendingReplaceId = null; pendingRole = null;
+  prepararFoto(file, role, r => {
+    if (trocarId) {
+      const l = layers.find(x => x.id === trocarId);
+      if (!l) return;
+      l.src = r.src; l._img = r.img; l.natW = r.w; l.natH = r.h;
+      l.imgScale = 1; l.imgOffsetX = 0; l.imgOffsetY = 0; l.facesRaw = undefined;
+      afterMutate();
+      detectFacesForLayer(l);
+    } else if (role) addRoleImageFromDataUrl(r.src, r.w, r.h, role);
+    else addImageFromDataUrl(r.src, r.w, r.h);
+  });
+}
+// Foto escolhida: o quadro e os botões avisam na hora; a próxima só entra quando esta terminar.
+let fotoEmPreparo = false, erroDaFoto = null;   // erroDaFoto: { role, msg }, mostrado embaixo do botão de escolher
+function erroDaFotoHtml(role){
+  return erroDaFoto && erroDaFoto.role === role ? '<p class="form-error" style="color:var(--danger)">' + escapeHtml(erroDaFoto.msg) + '</p>' : '';
+}
+function mostrarPreparoDaFoto(ligado){
+  fotoEmPreparo = ligado;
+  document.getElementById('aviso-quadro').textContent = ligado ? 'Preparando a foto…' : '';
+  document.querySelectorAll('[data-photo-role], #btn-add-photo, #btn-add-photo-front, #btn-add-photo-back, #p-replace, #btn-import-spine-art')
+    .forEach(b => { if (ligado || b.dataset.origHtml !== undefined) setBtnLoading(b, ligado, 'Preparando a foto…'); });
+}
+function prepararFoto(file, role, pronto){
+  if (fotoEmPreparo) { showToast('Ainda estou preparando a outra foto. Espere um instante.'); return; }
+  const avisar = msg => {
+    erroDaFoto = msg ? { role, msg } : null;
+    document.getElementById('erro-foto').textContent = msg;
+    if (msg) showToast(msg, 'error');
+  };
+  const falhou = () => {
+    mostrarPreparoDaFoto(false);
+    avisar('Não deu para abrir "' + file.name + '". Use uma foto em JPG ou PNG, por exemplo: foto.jpg.');
+    if (guidedMode) renderGuidedPanel();
+  };
+  avisar('');
+  mostrarPreparoDaFoto(true);
   const reader = new FileReader();
+  reader.onerror = falhou;
   reader.onload = () => {
     const img = new Image();
-    img.onload = async () => {
-      const r = await downscaleImageIfNeeded(img, PHOTO_MAX_DIM);
-      if (pendingReplaceId) {
-        const l = layers.find(x => x.id === pendingReplaceId);
-        if (l) {
-          l.src = r.src; l._img = r.img; l.natW = r.w; l.natH = r.h;
-          l.imgScale = 1; l.imgOffsetX = 0; l.imgOffsetY = 0; l.facesRaw = undefined;
-          afterMutate();
-          detectFacesForLayer(l);
-        }
-        pendingReplaceId = null;
-      } else if (pendingRole) {
-        addRoleImageFromDataUrl(r.src, r.w, r.h, pendingRole);
-        pendingRole = null;
-      } else {
-        addImageFromDataUrl(r.src, r.w, r.h);
-      }
-    };
+    img.onerror = falhou;
+    img.onload = () => downscaleImageIfNeeded(img, PHOTO_MAX_DIM).then(r => { mostrarPreparoDaFoto(false); if (gabarito) pronto(r); }, falhou);
     img.src = reader.result;
   };
   reader.readAsDataURL(file);
@@ -5314,7 +5378,9 @@ function renderExportCanvas(){
   drawSceneLayers(ec, scaleFn, c.width, c.height);
   return c;
 }
+let enviandoArte = false;   // um envio por vez, venha do botão de cima, do passo a passo ou do teclado
 async function doExport(){
+  if (enviandoArte) return;
   if (issues.some(i => i.level === 'error')) {
     showToast('Corrija os problemas bloqueantes antes de exportar.');
     return;
@@ -5327,6 +5393,7 @@ async function doExport(){
     return;
   }
   const btn = document.getElementById('btn-export');
+  enviandoArte = true;
   setBtnLoading(btn, true, 'Gerando…');
   try {
     const canvas = renderExportCanvas();
@@ -5357,8 +5424,9 @@ async function doExport(){
       showToast('JPEG gerado — ' + canvas.width + '×' + canvas.height + 'px.', 'success');
     }
   } finally {
+    enviandoArte = false;
     setBtnLoading(btn, false);
-    btn.disabled = issues.some(i=>i.level==='error');
+    updateValidationChip();
   }
 }
 document.getElementById('btn-export').addEventListener('click', doExport);
@@ -5376,7 +5444,7 @@ async function recordPedido(nomeArquivo){
   const mockupDataUrl = mockupToDataUrl();
   const bodyText = await fitPayload(() => ({
     numeroPedido: pedido.trim(), gabaritoId: gabarito.id, gabaritoLabel: gabarito.label, nomeArquivo, mockupDataUrl,
-    designJson: { layers: layers.map(l => { const c = Object.assign({}, l); delete c._img; return c; }), background, pedido, coverMode },
+    designJson: { layers: layers.map(l => { const c = Object.assign({}, l); delete c._img; return c; }), background, pedido, coverMode, envioId: idDoEnvio() },
   }));
   await apiFetch('/api/pedidos', { method: 'POST', body: bodyText });
 }
@@ -5480,6 +5548,7 @@ function renderSimpleMockupCanvas(scaleOverride){
   return out;
 }
 async function submitForApproval(){
+  if (enviandoArte) return;
   if (issues.some(i => i.level === 'error')) {
     showToast('Corrija os problemas bloqueantes antes de enviar para aprovação.');
     return;
@@ -5497,27 +5566,30 @@ async function submitForApproval(){
   }
   const btn = document.getElementById('btn-submit-approval');
   const guidedBtn = document.getElementById('guided-finish-order');
+  enviandoArte = true;
   [btn, guidedBtn].forEach(b => { if (b) setBtnLoading(b, true, 'Enviando…'); });
   try {
     const mockupDataUrl = mockupToDataUrl();
     const bodyText = await fitPayload(() => {
       const body = {
         numeroPedido: pedido.trim(), gabaritoId: gabarito.id, gabaritoLabel: gabarito.label, nomeArquivo: null,
-        designJson: { layers: layers.map(l => { const c = Object.assign({}, l); delete c._img; return c; }), background, pedido, coverMode },
+        designJson: { layers: layers.map(l => { const c = Object.assign({}, l); delete c._img; return c; }), background, pedido, coverMode, envioId: idDoEnvio() },
         mockupDataUrl, forApproval: true,
       };
+      if (pedidoParaAtualizar()) body.id = pedidoParaAtualizar();
       if (currentUser.role === 'vendedora') body.clienteId = selectedClienteId;
       return body;
     });
-    await apiFetch('/api/pedidos', { method: 'POST', body: bodyText });
+    const { atualizado } = (await apiFetch('/api/pedidos', { method: 'POST', body: bodyText })) || {};
     localStorage.removeItem(draftKey(gabarito.id));
-    showToast('Enviado para aprovação!', 'success');
+    showToast(!atualizado ? 'Enviado para aprovação!' : currentUser.role === 'vendedora' ? 'Pedido atualizado e enviado de novo. Mande o link novo para o cliente.' : 'Pedido atualizado e enviado de novo.', 'success');
     document.querySelectorAll('.screen').forEach(s => s.hidden = true);
     document.getElementById('screen-select').hidden = false;
     renderGabaritoGrid();
   } catch (err) {
     showToast('Não foi possível enviar: ' + err.message, 'error');
   } finally {
+    enviandoArte = false;
     [btn, guidedBtn].forEach(b => { if (b) setBtnLoading(b, false); });
   }
 }
@@ -5982,11 +6054,14 @@ function wireAdminPedidosRows(panel){
         const thumb = row.querySelector('.ped-thumb');
         const result = await openAdjustmentModal(thumb && thumb.getAttribute('data-full'), { title: 'Pedir ajuste — ' + row.getAttribute('data-numero') });
         if (!result) return;
+        // o menu já fechou: a espera aparece no botão que fica à vista na linha
+        const visivel = row.querySelector('.pedido-aprovar-admin') || btn;
+        setBtnLoading(btn, true); setBtnLoading(visivel, true, 'Pedindo ajuste…');
         try {
           await apiFetch('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ id: row.getAttribute('data-id'), action: 'reprovar', motivo: result.motivo, ponto: result.ponto }) });
           showToast('Ajuste solicitado.', 'success');
           renderAdminPedidos();
-        } catch (err) { showToast(err.message, 'error'); }
+        } catch (err) { showToast(err.message, 'error'); setBtnLoading(btn, false); setBtnLoading(visivel, false); }
       });
     });
     panel.querySelectorAll('.pedido-editar').forEach(btn => {
@@ -6003,7 +6078,7 @@ function wireAdminPedidosRows(panel){
           document.getElementById('screen-admin').hidden = true;
           // Só entra no fluxo de aprovação (PATCH pra produção no export) se o pedido de fato veio de uma vendedora —
           // pedidos legados/avulsos continuam exportando do jeito original (recordPedido cria um novo registro).
-          const pedidoMeta = full.vendedora_id ? { id: full.id, status: full.status } : null;
+          const pedidoMeta = full.vendedora_id ? { id: full.id, status: full.status, numero: full.numero_pedido, clienteId: full.cliente_id } : null;
           openEditor(g, null, full.design_json, pedidoMeta);
         } catch (err) {
           showToast(err.message, 'error');
@@ -6576,7 +6651,7 @@ async function renderVendedoraPedidos(){
           const { pedido: full } = await apiFetch('/api/pedidos?id=' + encodeURIComponent(id));
           if (!full.design_json) { showToast('Esse pedido não tem uma arte salva pra abrir.'); return; }
           document.getElementById('screen-vendedora').hidden = true;
-          const pedidoMeta = full.vendedora_id ? { id: full.id, status: full.status } : null;
+          const pedidoMeta = full.vendedora_id ? { id: full.id, status: full.status, numero: full.numero_pedido, clienteId: full.cliente_id } : null;
           openEditor(g, null, full.design_json, pedidoMeta);
         } catch (err) {
           showToast(err.message, 'error');
@@ -6693,7 +6768,7 @@ async function renderVendedoraMockups(){
         if (!full.design_json) { showToast('Esse pedido não tem uma arte salva pra editar.'); return; }
         document.getElementById('screen-vendedora').hidden = true;
         // Edita o MESMO pedido (não cria um novo) — evita acumular vários álbuns quase iguais do mesmo pedido.
-        openEditor(g, null, full.design_json, { id: full.id, status: full.status });
+        openEditor(g, null, full.design_json, { id: full.id, status: full.status, numero: full.numero_pedido, clienteId: full.cliente_id, clienteNome: (clientesById[full.cliente_id] || {}).nome });
       } catch (err) {
         showToast(err.message, 'error');
       } finally {
@@ -7026,11 +7101,12 @@ async function renderAdminAssets(){
       el.addEventListener('click', async () => {
         const id = el.closest('[data-id]').getAttribute('data-id');
         if (!(await confirmModal('Remover este item da lista padrão do site?', { title: 'Remover item', confirmLabel: 'Remover', danger: true }))) return;
+        setBtnLoading(el, true, 'Removendo…');
         try {
           await apiFetch('/api/assets', { method: 'DELETE', body: JSON.stringify({ id }) });
           await loadSiteAssets();
           renderAdminAssets();
-        } catch (err) { showToast(err.message, 'error'); }
+        } catch (err) { showToast(err.message, 'error'); setBtnLoading(el, false); }
       });
     });
   }
@@ -7058,7 +7134,7 @@ async function renderAdminAssets(){
     // Fonte segue como veio (o navegador manda o tipo vazio em alguns .ttf/.otf: vai como binário).
     if (tipo !== 'icone' && file.size > 2.5 * 1024 * 1024) { errEl.textContent = 'Arquivo muito grande (máx. 2,5MB).'; return; }
     const btnAdd = document.getElementById('btn-add-asset');
-    btnAdd.disabled = true;
+    setBtnLoading(btnAdd, true, 'Adicionando…');
     try {
       const dataUrl = tipo === 'icone' ? (await prepareIconFile(file)).src : await readFileAsDataUrl(file);
       try {
@@ -7068,7 +7144,7 @@ async function renderAdminAssets(){
         renderAdminAssets();
       } catch (err) { errEl.textContent = err.message; }
     } catch (err) { errEl.textContent = err.message; }
-    finally { btnAdd.disabled = false; }
+    finally { setBtnLoading(btnAdd, false); }
   });
   const selectToggle = document.getElementById('btn-icon-select-toggle');
   if (selectToggle) selectToggle.addEventListener('click', () => {
@@ -7093,11 +7169,12 @@ async function renderAdminAssets(){
         return;
       }
       if (!(await confirmModal('Remover este item da lista padrão do site?', { title: 'Remover item', confirmLabel: 'Remover', danger: true }))) return;
+      setBtnLoading(el, true);   // só sai da tela depois que o servidor confirmar
       try {
         await apiFetch('/api/assets', { method: 'DELETE', body: JSON.stringify({ id }) });
         await loadSiteAssets();
         renderAdminAssets();
-      } catch (err) { showToast(err.message, 'error'); }
+      } catch (err) { showToast(err.message, 'error'); setBtnLoading(el, false); }
     });
   });
   const moveBtn = document.getElementById('btn-icon-move');
@@ -7105,7 +7182,7 @@ async function renderAdminAssets(){
     const categoria = document.getElementById('icon-move-categoria').value.trim();
     if (!categoria) { showToast('Digite o nome do grupo.'); return; }
     const ids = Array.from(adminSelectedIconIds);
-    moveBtn.disabled = true;
+    setBtnLoading(moveBtn, true, 'Movendo…');
     try {
       for (const id of ids) await apiFetch('/api/assets', { method: 'PATCH', body: JSON.stringify({ id, categoria }) });
       showToast(ids.length + ' ícone(s) movido(s) para "' + categoria + '".');
@@ -7113,14 +7190,14 @@ async function renderAdminAssets(){
       adminSelectedIconIds = new Set();
       await loadSiteAssets();
       renderAdminAssets();
-    } catch (err) { showToast(err.message); moveBtn.disabled = false; }
+    } catch (err) { showToast(err.message, 'error'); setBtnLoading(moveBtn, false); }
   });
   const deleteSelBtn = document.getElementById('btn-icon-delete-selected');
   if (deleteSelBtn) deleteSelBtn.addEventListener('click', async () => {
     const ids = Array.from(adminSelectedIconIds);
     if (!ids.length) return;
     if (!(await confirmModal('Excluir ' + ids.length + ' ícone(s) selecionado(s)? Essa ação não pode ser desfeita.', { title: 'Excluir ícones', confirmLabel: 'Excluir', danger: true }))) return;
-    deleteSelBtn.disabled = true;
+    setBtnLoading(deleteSelBtn, true, 'Excluindo…');
     try {
       for (const id of ids) await apiFetch('/api/assets', { method: 'DELETE', body: JSON.stringify({ id }) });
       showToast(ids.length + ' ícone(s) excluído(s).');
@@ -7128,7 +7205,7 @@ async function renderAdminAssets(){
       adminSelectedIconIds = new Set();
       await loadSiteAssets();
       renderAdminAssets();
-    } catch (err) { showToast(err.message); deleteSelBtn.disabled = false; }
+    } catch (err) { showToast(err.message, 'error'); setBtnLoading(deleteSelBtn, false); }
   });
 }
 
