@@ -147,6 +147,9 @@
   .guided-step-body{ flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 16px 16px; display:flex; flex-direction:column; gap:12px; animation:fadeSlideIn .2s ease; }
   .guided-step-nav{ flex:none; display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--border); background:var(--surface); }
   .guided-step-nav .btn{ flex:1; }
+  .guided-falta{ flex:none; margin:0; padding:8px 16px 0; font-size:12.5px; font-weight:600; color:var(--ink); background:var(--surface); }
+  .guided-falta:empty{ display:none; }
+  .guided-step-label:focus{ outline:none; }
   .guided-photo-slot{ border:1px dashed var(--border); border-radius:10px; padding:12px; text-align:center; display:flex; flex-direction:column; gap:8px; align-items:center; }
   .guided-photo-slot.active{ border-style:solid; border-color:var(--accent); background:var(--accent-tint); }
   .guided-photo-slot img{ max-width:100%; max-height:110px; border-radius:6px; object-fit:cover; cursor:pointer; }
@@ -443,6 +446,8 @@
   .checkline input:hover{ border-color:var(--accent); }
   .checkline input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   .form-error{ font-size:11.5px; color:var(--ink-muted); margin-top:2px; }
+  .campo-erro{ display:block; color:var(--danger); }
+  input[aria-invalid=true]{ border-color:var(--danger) !important; }
   .hint-label{ font-size:11.5px; color:var(--ink-muted); margin-top:2px; }
   .hint, span.hint{ font-size:11.5px; color:var(--ink-muted); margin-top:2px; }
   p.hint{
@@ -467,6 +472,7 @@
   .issue-item{ display:flex; gap:8px; padding:9px 12px; border-bottom:1px solid var(--border); font-size:12.5px; cursor:pointer; transition:background-color .1s ease; }
   .issue-item:last-child{ border-bottom:none; }
   .issue-item:hover{ background:var(--surface-2); }
+  .issue-item .issue-ir{ flex:1; min-width:0; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
   .issue-item .tag{ flex:none; font-size:10px; font-weight:700; padding:2px 6px; border-radius:5px; text-transform:uppercase; height:fit-content; }
   .issue-item .tag.error{ background:var(--danger-bg); color:var(--danger); }
   .issue-item .tag.warning{ background:var(--warning-bg); color:var(--warning); }
@@ -478,6 +484,10 @@
     opacity:0; pointer-events:none; transition:opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out); z-index:200;
   }
   .toast.show{ opacity:1; transform:translateX(-50%) translateY(0) scale(1); }
+  .toast.show.type-error{ pointer-events:auto; }
+  .toast-fechar{ flex:none; width:26px; height:26px; margin:-4px -8px -4px 0; border:0; border-radius:50%; background:transparent; color:inherit; font-size:12px; line-height:1; cursor:pointer; }
+  .toast-fechar:hover{ background:rgba(127,127,127,.35); }
+  .toast-fechar:focus-visible{ outline:2px solid currentColor; outline-offset:-2px; }
   .toast-icon{ display:none; flex:none; width:16px; height:16px; border-radius:50%; align-items:center; justify-content:center; }
   .toast-icon:empty{ display:none; }
   .toast-icon .icon{ width:11px; height:11px; }
@@ -668,13 +678,14 @@
   .fp-fav.on{ color:#e0a300; }
   .fp-divider-label{ font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-muted); padding:4px 6px 2px; }
   .enfeite-swatch{ position:relative; }
-  .enfeite-swatch .enfeite-fav{
+  .enfeite-caixa{ position:relative; display:grid; }
+  .enfeite-caixa .enfeite-fav{
     position:absolute; top:1px; right:1px; width:18px; height:18px; border-radius:5px; border:none;
     background:rgba(0,0,0,.45); color:#fff; font-size:11px; line-height:18px; padding:0; cursor:pointer;
     opacity:0; transition:opacity .1s ease;
   }
-  .enfeite-swatch:hover .enfeite-fav, .enfeite-swatch .enfeite-fav.on{ opacity:1; }
-  .enfeite-swatch .enfeite-fav.on{ color:#ffc94d; }
+  .enfeite-caixa:hover .enfeite-fav, .enfeite-caixa .enfeite-fav:focus-visible, .enfeite-caixa .enfeite-fav.on{ opacity:1; }
+  .enfeite-caixa .enfeite-fav.on{ color:#ffc94d; }
 
   [hidden]{ display:none !important; }
 
@@ -717,7 +728,7 @@
   .customer-dialog::backdrop{background:#10262388;backdrop-filter:blur(4px);}
   .customer-dialog h2{font-size:23px;margin:0 0 8px;}.customer-dialog p{color:var(--ink-muted);line-height:1.5;}
   .customer-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0;}
-  .customer-dialog label{display:grid;gap:7px;font-size:12px;font-weight:600;}
+  .customer-dialog label{display:grid;align-content:start;gap:7px;font-size:12px;font-weight:600;}
   .customer-field-wide{grid-column:1/-1;}.customer-password{display:flex;gap:8px;}.customer-password input{min-width:0;}
   .customer-dialog .form-error{color:var(--danger);min-height:18px;}.customer-dialog .campo-erro{min-height:0;font-weight:400;}.customer-dialog input[aria-invalid=true]{border-color:var(--danger);}.customer-dialog .customers-actions{justify-content:flex-end;margin-top:18px;}
   @media(max-width:760px){.dash-shell{flex-direction:column;}.dash-sidebar{width:100%;flex-direction:row;padding:10px;gap:6px;border-right:0;border-bottom:1px solid var(--border);overflow-x:auto;}.dash-nav-btn{flex:none;white-space:nowrap;}.dash-sidebar .dash-nav-label,.dash-nav-divider{display:none;}}
@@ -884,7 +895,7 @@
 </div>
 
 <div id="app">
-  <div class="toast" id="toast"><span class="toast-icon" id="toast-icon"></span><span id="toast-msg"></span></div>
+  <div class="toast" id="toast" role="status"><span class="toast-icon" id="toast-icon"></span><span id="toast-msg"></span><button type="button" class="toast-fechar" id="toast-fechar" aria-label="Fechar aviso" hidden>✕</button></div>
 
   <!-- ===================== SCREEN 0 — LOGIN ===================== -->
   <section class="screen" id="screen-login">
@@ -1859,6 +1870,16 @@ function ensureSuggestedSpineColor(){
   background.spineBand.emblemColor = avg;
   background.spineBand.color = lightenHex(avg, 0.88);
 }
+// Texto que o editor põe sozinho para mostrar o lugar: não pode ir para a impressão.
+const TEXTOS_DE_EXEMPLO = ['Título do Álbum', 'Seu texto aqui'];
+function ehTextoDeExemplo(s){ return TEXTOS_DE_EXEMPLO.includes(String(s || '').trim()); }
+const AVISO_TEXTO_EXEMPLO = 'Este texto é só um exemplo: escreva o seu ou apague.';
+// aviso ao lado do campo enquanto o texto ainda for o de exemplo
+function avisarTextoDeExemplo(campo){
+  const conferir = () => erroNoCampo(campo, ehTextoDeExemplo(campo.value) ? AVISO_TEXTO_EXEMPLO : '');
+  campo.addEventListener('input', conferir);
+  conferir();
+}
 function ensureGuidedSpineText(){
   let layer = layers.find(l => l.type === 'text' && l.spine);
   if (layer) return layer;
@@ -1921,7 +1942,7 @@ function renderGuidedStepFotos(){
     if (layer && layer.src) {
       const active = selectedId === layer.id;
       let html = '<div class="guided-photo-slot' + (active ? ' active' : '') + '">' +
-        '<img src="' + layer.src + '" alt="" data-select-role="' + role + '">' +
+        '<img src="' + layer.src + '" alt="' + (role === 'front' ? 'Foto da capa' : 'Foto da contracapa') + ': ajustar" role="button" tabindex="0" data-select-role="' + role + '">' +
         '<div class="prop-row" style="width:100%"><div style="flex:1"><label>Zoom (' + (layer.imgScale||1).toFixed(2) + '×)</label><input type="range" id="guided-photo-zoom-' + role + '" min="0.5" max="3" step="0.02" value="' + (layer.imgScale||1) + '"></div></div>' +
         '<p class="hint">' + (active ? 'Arraste a foto no quadro central, no meio da tela, pra reposicionar.' : 'Clique na foto pra poder arrastá-la no quadro central.') + '</p>' +
         '<div style="display:flex;gap:6px;width:100%"><button class="btn small" style="flex:1" data-photo-role="' + role + '">Trocar foto</button>' +
@@ -1931,9 +1952,9 @@ function renderGuidedStepFotos(){
     }
     return '<div class="guided-photo-slot"><p class="hint-label">' + escapeHtml(label) + '</p><button class="btn primary small" data-photo-role="' + role + '">Escolher foto</button>' + erroDaFotoHtml(role) + '</div>';
   }
-  const body = '<p class="hint">Escolha a foto da capa e da contracapa — cada uma preenche o painel inteiro. Ajuste o zoom e arraste a foto ativa (contorno destacado) pra deixar o que importa bem posicionado.</p>' +
+  const body = '<p class="hint-label">Escolha a foto da capa e da contracapa — cada uma preenche o painel inteiro. Ajuste o zoom e arraste a foto ativa (contorno destacado) pra deixar o que importa bem posicionado.</p>' +
     slot('front', 'Foto da capa', front) + slot('back', 'Foto da contracapa', back);
-  return { body, nextDisabled: !(front && back) };
+  return { body, nextDisabled: !(front && back), falta: !front && !back ? 'Faltam a foto da capa e a foto da contracapa.' : !front ? 'Falta a foto da capa.' : !back ? 'Falta a foto da contracapa.' : '' };
 }
 function wireGuidedStepFotos(){
   document.querySelectorAll('[data-photo-role]').forEach(btn => {
@@ -1943,6 +1964,7 @@ function wireGuidedStepFotos(){
     });
   });
   document.querySelectorAll('[data-select-role]').forEach(img => {
+    img.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); img.click(); } });
     img.addEventListener('click', () => {
       const role = img.getAttribute('data-select-role');
       const layer = layers.find(l => l.type === 'image' && l.role === role);
@@ -1978,7 +2000,7 @@ function renderGuidedStepDorso(){
   const capMin = 10, capMax = Math.max(capMin + 10, Math.round(g.h - 10));
   const capVal = clamp(Math.round(spineEmblemCapH(g, background.spineBand)), capMin, capMax);
   const capPos = background.spineBand.capPosition || 'top';
-  const body = '<p class="hint">Escolha o formato do emblema que fica no dorso.</p>' +
+  const body = '<p class="hint-label">Escolha o formato do emblema que fica no dorso.</p>' +
     '<div class="guided-shape-grid">' +
     SPINE_CAP_SHAPES.map(s => '<button type="button" class="guided-shape-card' + (background.spineBand.capShape === s.id ? ' on' : '') + '" data-cap-shape="' + s.id + '">' +
       '<img src="' + capShapeThumbDataUrl(s.id) + '" width="88" height="56" alt=""><span>' + escapeHtml(s.label) + '</span></button>').join('') +
@@ -2003,7 +2025,7 @@ function wireGuidedStepDorso(){
   posSelect.addEventListener('change', e => { background.spineBand.capPosition = e.target.value; afterMutate(); });
 }
 function renderGuidedStepCor(){
-  const body = '<p class="hint">Já sugerimos cores com base na sua foto — clique nos círculos pra trocar se quiser.</p>' +
+  const body = '<p class="hint-label">Já sugerimos cores com base na sua foto — clique nos círculos pra trocar se quiser.</p>' +
     '<div class="prop-row">' +
     '<div><label>Cor do emblema</label>' + colorSwatchHtml('guided-spine-color', background.spineBand.emblemColor || '#c4633f') + '</div>' +
     '<div><label>Cor da faixa</label>' + colorSwatchHtml('guided-band-color', background.spineBand.color || '#e8dcd0') + '</div>' +
@@ -2027,7 +2049,7 @@ function renderGuidedStepIcone(){
   let body = '<label class="checkline"><input type="checkbox" id="guided-icon-toggle"' + (guidedWantsSpineIcon ? ' checked' : '') + '> Quero um ícone no dorso</label>';
   if (guidedWantsSpineIcon) {
     const iconLayer = layers.find(l => l.spine && (l.type === 'icon' || l.type === 'shape') && l.name === 'Ícone do dorso');
-    body += '<p class="hint">Escolha um ícone da nossa biblioteca — ele vem em preto, mas você pode trocar a cor.</p>';
+    body += '<p class="hint-label">Escolha um ícone da nossa biblioteca — ele vem em preto, mas você pode trocar a cor.</p>';
     if (iconLayer) {
       body += '<div class="prop-row"><div><label>Cor do ícone</label>' + colorSwatchHtml('guided-icon-color', (iconLayer.tintColor || iconLayer.color || '#000000')) + '</div></div>';
     }
@@ -2072,7 +2094,7 @@ function renderGuidedStepTexto(){
     '<div class="prop-row"><div><label>Fonte</label>' + fontPickerButtonHtml('guided-spine-text-font', spineText.font) + '</div></div>' +
     '<div class="prop-row"><div><label>Tamanho (mm)</label><input type="number" id="guided-spine-text-size" min="4" max="' + Math.round(gabarito.spine) + '" step="0.5" value="' + spineText.size + '"></div>' +
     '<div><label>Cor</label>' + colorSwatchHtml('guided-spine-text-color', spineText.color) + '</div></div>' +
-    '<p class="hint">Arraste o texto no dorso, no meio da tela, pra colocar onde quiser — texto, fonte, tamanho e cor são seus.</p>' +
+    '<p class="hint-label">Arraste o texto no dorso, no meio da tela, pra colocar onde quiser — texto, fonte, tamanho e cor são seus.</p>' +
     '<div class="divider-tiny"></div>' +
     '<label class="checkline"><input type="checkbox" id="guided-cover-text-toggle"' + (guidedWantsCoverText ? ' checked' : '') + '> Quero um texto na capa</label>';
   if (guidedWantsCoverText) {
@@ -2091,6 +2113,7 @@ function wireGuidedStepTexto(){
   const sc = document.getElementById('guided-spine-text-content');
   sc.addEventListener('input', e => { spineText.content = e.target.value; render(); });
   sc.addEventListener('change', () => afterMutate());
+  avisarTextoDeExemplo(sc);
   wireFontPicker('guided-spine-text-font', value => { spineText.font = value; afterMutate(); }, () => spineText.content);
   const ss = document.getElementById('guided-spine-text-size');
   ss.addEventListener('change', e => { spineText.size = +e.target.value; afterMutate(); });
@@ -2106,6 +2129,7 @@ function wireGuidedStepTexto(){
     const cc = document.getElementById('guided-cover-text-content');
     cc.addEventListener('input', e => { coverText.content = e.target.value; render(); });
     cc.addEventListener('change', () => afterMutate());
+    avisarTextoDeExemplo(cc);
     wireFontPicker('guided-cover-text-font', value => { coverText.font = value; afterMutate(); }, () => coverText.content);
     const cs = document.getElementById('guided-cover-text-size');
     cs.addEventListener('change', e => { coverText.size = +e.target.value; afterMutate(); });
@@ -2116,9 +2140,10 @@ function wireGuidedStepTexto(){
 function renderGuidedStepRevisao(){
   const approval = needsApprovalFlow();
   const body =
-    '<p class="hint">Confira o álbum no centro da tela. Quando estiver do jeito que você quer, finalize o pedido abaixo.</p>' +
+    '<p class="hint-label">Confira o álbum no centro da tela. Quando estiver do jeito que você quer, finalize o pedido abaixo.</p>' +
     '<button class="btn primary" id="guided-finish-order" style="width:100%">' + (approval ? 'Enviar para aprovação' : 'Finalizar pedido') + '</button>' +
-    '<p class="hint">' + (approval ? 'Gera um mockup e manda para aprovação antes da produção.' : 'Registra o pedido e gera o arquivo pra impressão.') + '</p>' +
+    '<p class="form-error" id="guided-impede" role="status" style="color:var(--danger)"></p>' +
+    '<p class="hint-label">' + (approval ? 'Gera um mockup e manda para aprovação antes da produção.' : 'Registra o pedido e gera o arquivo pra impressão.') + '</p>' +
     '<div class="divider-tiny"></div>' +
     '<button class="btn" id="guided-manual-edit" style="width:100%">Fazer um ajuste manual</button>' +
     '<p class="hint">Abre o editor completo com tudo que você já montou, pra mexer em qualquer detalhe.</p>' +
@@ -2145,13 +2170,16 @@ function renderGuidedPanel(){
   const isLast = guidedStep === GUIDED_STEP_LABELS.length - 1;
   const dots = GUIDED_STEP_LABELS.map((lbl, i) => '<span class="gp-dot ' + (i < guidedStep ? 'done' : i === guidedStep ? 'on' : '') + '"></span>').join('');
   let html = '<div class="guided-progress">' + dots + '</div>' +
-    '<div class="guided-step-label">Passo ' + (guidedStep + 1) + ' de ' + GUIDED_STEP_LABELS.length + ' · ' + GUIDED_STEP_LABELS[guidedStep] + '</div>' +
+    '<div class="guided-step-label" tabindex="-1">Passo ' + (guidedStep + 1) + ' de ' + GUIDED_STEP_LABELS.length + ' · ' + GUIDED_STEP_LABELS[guidedStep] + '</div>' +
     '<div class="guided-step-body">' + (r.body || '') + '</div>' +
+    (r.falta ? '<p class="guided-falta" id="guided-falta">' + escapeHtml(r.falta) + '</p>' : '') +
     '<div class="guided-step-nav">';
   if (guidedStep > 0) html += '<button class="btn ghost" id="guided-back">Voltar</button>';
-  if (!isLast) html += '<button class="btn primary" id="guided-next"' + (r.nextDisabled ? ' disabled' : '') + '>Continuar</button>';
+  if (!isLast) html += '<button class="btn primary" id="guided-next"' + (r.nextDisabled ? ' disabled aria-describedby="guided-falta"' : '') + '>Continuar</button>';
   html += '</div>';
+  const foco = guardarFoco(panel);
   panel.innerHTML = html;
+  ligarRotulos(panel);
   const back = document.getElementById('guided-back');
   if (back) back.addEventListener('click', () => { mode = 'select'; guidedStep = clamp(guidedStep - 1, 0, GUIDED_STEP_LABELS.length - 1); renderGuidedPanel(); autosave(); });
   const next = document.getElementById('guided-next');
@@ -2159,6 +2187,7 @@ function renderGuidedPanel(){
   GUIDED_STEP_WIRERS[guidedStep]();
   runValidation();
   render();
+  devolverFoco(panel, foco, '.guided-step-label');
 }
 async function flagPedidoForHelp(){
   if (!pedido.trim()) {
@@ -2840,7 +2869,7 @@ let SITE_ICONS = [];
 let iconeBaixando = false, ultimoIcone = { url:'', em:0 };
 function baixarIcone(url, btn, pronto){
   if (iconeBaixando || (ultimoIcone.url === url && Date.now() - ultimoIcone.em < 500)) return;   // 500 ms: segundo toque do clique duplo
-  iconeBaixando = true;
+  iconeBaixando = true; limparErro();
   if (btn) { btn.classList.add('is-loading'); btn.setAttribute('aria-busy', 'true'); }
   const fim = () => {
     iconeBaixando = false; ultimoIcone = { url, em: Date.now() };
@@ -3137,6 +3166,10 @@ function runValidation(){
     if (l.type === 'text') {
       const bbox = layerWorldAABB(l);
       const label = (l.content || '').trim().slice(0,24) || '(texto vazio)';
+      if (ehTextoDeExemplo(l.content)) {
+        list.push({ layerId: l.id, level:'error', msg: 'O texto "' + label + '" ' + (l.spine ? 'do dorso ' : '') + 'é só um exemplo. Escreva o seu ou apague o texto.' });
+        l.hasWarning = true;
+      }
       if (l.spine) {
         if (bbox.w > g.spine + 0.5) {
           list.push({ layerId: l.id, level:'error', msg: 'Texto do dorso "' + label + '" é mais largo que o dorso (' + bbox.w.toFixed(0) + 'mm > ' + g.spine + 'mm) — diminua a fonte.' });
@@ -3218,6 +3251,8 @@ function updateValidationChip(){
   if (approvalBtn) approvalBtn.disabled = blocking || enviandoArte;
   const guidedFinish = document.getElementById('guided-finish-order');
   if (guidedFinish) guidedFinish.disabled = blocking || enviandoArte;
+  const impede = document.getElementById('guided-impede');   // no passo Revisão: o motivo, embaixo do botão apagado
+  if (impede) { const m = issues.filter(i => i.level === 'error').map(i => i.msg).slice(0, 3).join(' '); if (impede.textContent !== m) impede.textContent = m; }
 }
 function renderIssuesList(){
   const el = document.getElementById('issues-list');
@@ -3226,7 +3261,7 @@ function renderIssuesList(){
   issues.forEach(iss => {
     const row = document.createElement('div');
     row.className = 'issue-item';
-    row.innerHTML = '<span class="tag ' + iss.level + '">' + (iss.level==='error'?'bloqueio':'aviso') + '</span><span>' + escapeHtml(iss.msg) + '</span>';
+    row.innerHTML = '<span class="tag ' + iss.level + '">' + (iss.level==='error'?'bloqueio':'aviso') + '</span><button type="button" class="issue-ir">' + escapeHtml(iss.msg) + '</button>';
     if (Number.isInteger(iss.faceIndex)) {
       const dismiss = document.createElement('button');
       dismiss.className = 'btn small';
@@ -3249,6 +3284,60 @@ function renderIssuesList(){
 }
 function escapeHtml(s){ const d = document.createElement('div'); d.textContent = s; return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 function normalizeSearch(s){ return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+
+/* ============================== TECLADO, RÓTULOS E MENSAGEM AO LADO DO CAMPO ============================== */
+// Os painéis se redesenham a cada mudança e o foco do teclado se perdia. Guarda onde estava e devolve (só para quem
+// está no teclado: no celular, devolver o foco abriria o teclado da tela sozinho).
+let peloTeclado = false, saiuComTab = 0, campoDoTab = null;   // saiuComTab: 1 = Tab, -1 = Shift+Tab, 0 = outra tecla
+document.addEventListener('keydown', e => {
+  peloTeclado = true; saiuComTab = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0;
+  campoDoTab = saiuComTab ? e.target : null;
+  if (saiuComTab) setTimeout(() => { campoDoTab = null; }, 0);
+}, true);
+document.addEventListener('pointerdown', () => { peloTeclado = false; }, true);
+function guardarFoco(painel){
+  // na saída com Tab, o navegador avisa a mudança do campo quando o foco já não está nele
+  const a = document.activeElement === document.body && campoDoTab ? campoDoTab : document.activeElement;
+  if (!peloTeclado || !a || a === painel || !painel.contains(a)) return null;
+  if (a.id) return '#' + CSS.escape(a.id);
+  const at = Array.from(a.attributes).find(x => x.name.indexOf('data-') === 0 && x.value && !/^data-(tooltip|busca|nome|orig-html|tinha-foco)$/.test(x.name));
+  const linha = a.closest('[data-camada]');
+  return at ? (linha ? '[data-camada="' + CSS.escape(linha.getAttribute('data-camada')) + '"] ' : '') + '[' + at.name + '="' + CSS.escape(at.value) + '"]' : '';
+}
+function devolverFoco(painel, onde, reserva){
+  if (onde === null || document.activeElement !== document.body) return;
+  const el = (onde && painel.querySelector(onde)) || (reserva && painel.querySelector(reserva));
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  // saiu do campo com Tab: o próximo campo também foi redesenhado, então o navegador não acha onde parar
+  if (saiuComTab) setTimeout(() => {
+    if (document.activeElement !== document.body && document.activeElement !== el) return;
+    const lista = Array.from(painel.querySelectorAll('button, input, select, textarea, [tabindex="0"]')).filter(x => !x.disabled && x.offsetParent);
+    const vai = lista[lista.indexOf(el) + saiuComTab];
+    if (vai) vai.focus();
+  }, 0);
+}
+// O rótulo aparece em cima do campo, mas não estava ligado a ele: dá o nome para o leitor de tela.
+function ligarRotulos(painel){
+  painel.querySelectorAll('.prop-row > div').forEach(d => {
+    const rotulo = d.querySelector('label'), campo = d.querySelector('input, select, textarea, .cp-swatch');
+    if (rotulo && campo && !rotulo.contains(campo) && !campo.getAttribute('aria-label')) campo.setAttribute('aria-label', rotulo.textContent.trim());
+  });
+}
+// Medida apagada ou fora do limite volta ao valor anterior, com o motivo ao lado (antes valia zero e a foto ou o texto sumia).
+// Fica na fase de captura: quando o valor não serve, os controles nem chegam a receber a mudança.
+document.getElementById('screen-editor').addEventListener('change', e => {
+  const el = e.target;
+  if (el.type !== 'number') return;
+  const txt = el.value.trim(), v = Number(txt), min = el.min === '' ? -Infinity : +el.min, max = el.max === '' ? Infinity : +el.max;
+  if (txt !== '' && Number.isFinite(v) && v >= min && v <= max) { erroNoCampo(el, ''); return; }
+  e.stopPropagation();
+  const antes = el.defaultValue, br = n => String(n).replace('.', ',').replace('-', '−');
+  el.value = antes;
+  el.dispatchEvent(new Event('input', { bubbles: true }));   // alguns controles já mudam enquanto se digita: desfaz
+  const limite = max < Infinity ? 'Use um número de ' + br(min) + ' a ' + br(max) + '.' : min > -Infinity ? 'Use um número a partir de ' + br(min) + '.' : 'Digite um número.';
+  erroNoCampo(el, limite + ' Exemplo: ' + br(antes) + '. Voltei para o valor anterior.');
+}, true);
 
 /* ============================== CAMADAS: CRUD ============================== */
 function addImageFromDataUrl(src, natW, natH){
@@ -3489,11 +3578,13 @@ function layerLabel(l){
 }
 function renderLayerList(){
   const el = document.getElementById('layer-list');
+  const foco = guardarFoco(el);
   el.innerHTML = '';
   if (layers.length === 0) { el.innerHTML = '<div class="empty-hint">Nenhuma camada ainda.<br>Adicione uma foto ou texto.</div>'; return; }
   for (let i = layers.length - 1; i >= 0; i--) {
     const l = layers[i];
     const row = document.createElement('div');
+    row.setAttribute('data-camada', l.id);
     row.className = 'layer-row' + (l.id === selectedId ? ' selected' : '') + (l.locked ? ' locked' : '');
     const flag = l.hasIssue ? '<span class="lt-flag err"></span>' : l.hasWarning ? '<span class="lt-flag warn"></span>' : '';
     row.innerHTML =
@@ -3501,13 +3592,13 @@ function renderLayerList(){
       '<button class="lt-name">' + escapeHtml(layerLabel(l)) + '</button>' +
       flag +
       '<span class="lt-btns">' +
-        '<button data-act="up" data-tooltip="Trazer para frente">' + icon('arrowUp') + '</button>' +
-        '<button data-act="down" data-tooltip="Enviar para trás">' + icon('arrowDown') + '</button>' +
-        '<button data-act="dup" data-tooltip="Duplicar">' + icon('copy') + '</button>' +
-        (l.spine ? '' : '<button data-act="dup-panel" data-tooltip="Duplicar pro outro painel">' + icon('mirrorPanel') + '</button>') +
-        '<button data-act="vis" data-tooltip="Mostrar/ocultar">' + (l.visible === false ? icon('eyeOff') : icon('eye')) + '</button>' +
-        '<button data-act="lock" data-tooltip="Bloquear">' + (l.locked ? icon('lock') : icon('unlock')) + '</button>' +
-        '<button data-act="del" data-tooltip="Excluir">' + icon('trash') + '</button>' +
+        '<button data-act="up" data-tooltip="Trazer para frente" aria-label="Trazer para frente">' + icon('arrowUp') + '</button>' +
+        '<button data-act="down" data-tooltip="Enviar para trás" aria-label="Enviar para trás">' + icon('arrowDown') + '</button>' +
+        '<button data-act="dup" data-tooltip="Duplicar" aria-label="Duplicar">' + icon('copy') + '</button>' +
+        (l.spine ? '' : '<button data-act="dup-panel" data-tooltip="Duplicar pro outro painel" aria-label="Duplicar pro outro painel">' + icon('mirrorPanel') + '</button>') +
+        '<button data-act="vis" data-tooltip="Mostrar/ocultar" aria-label="Mostrar/ocultar">' + (l.visible === false ? icon('eyeOff') : icon('eye')) + '</button>' +
+        '<button data-act="lock" data-tooltip="Bloquear" aria-label="Bloquear">' + (l.locked ? icon('lock') : icon('unlock')) + '</button>' +
+        '<button data-act="del" data-tooltip="Excluir" aria-label="Excluir">' + icon('trash') + '</button>' +
       '</span>';
     row.querySelector('.lt-name').addEventListener('click', () => selectLayer(l.id));
     row.querySelectorAll('[data-act]').forEach(btn => {
@@ -3525,6 +3616,7 @@ function renderLayerList(){
     });
     el.appendChild(row);
   }
+  devolverFoco(el, foco, 'button');
 }
 
 /* ============================== PAINEL FUNDO (aba esquerda) ============================== */
@@ -3552,7 +3644,7 @@ function renderFundoPanel(){
   html += '<label>Degradês prontos</label>';
   html += '<div class="gradient-palette">' + GRADIENT_PRESETS.map((g, i) => {
     const on = background.type === 'gradient' && background.color1 === g.color1 && background.color2 === g.color2;
-    return '<button type="button" class="gradient-swatch' + (on ? ' on' : '') + '" data-tooltip="' + escapeHtml(g.label) + '" data-gradient-preset="' + i + '" style="background:linear-gradient(135deg,' + g.color1 + ',' + g.color2 + ')"></button>';
+    return '<button type="button" class="gradient-swatch' + (on ? ' on' : '') + '" data-tooltip="' + escapeHtml(g.label) + '" aria-label="Degradê ' + escapeHtml(g.label) + '" data-gradient-preset="' + i + '" style="background:linear-gradient(135deg,' + g.color1 + ',' + g.color2 + ')"></button>';
   }).join('') + '</div>';
   html += '<div class="prop-row"><div><label>Tipo</label>' +
     '<select id="bg-type"><option value="solid"' + (background.type==='solid'?' selected':'') + '>Cor sólida</option>' +
@@ -3666,7 +3758,7 @@ function renderEnfeitesPanel(){
   html += '<h2>Degradê</h2>';
   html += '<p class="hint">Um degradê pequeno, de cor sólida até transparente, pra sobrepor numa foto — arraste, redimensione e gire como qualquer enfeite depois de adicionar.</p>';
   html += '<div class="gradient-palette">' + GRADIENT_PRESETS.map((g, i) =>
-    '<button type="button" class="gradient-swatch" data-tooltip="' + escapeHtml(g.label) + '" data-add-gradient="' + i + '" style="background:linear-gradient(135deg,' + g.color1 + ',transparent)"></button>'
+    '<button type="button" class="gradient-swatch" data-tooltip="' + escapeHtml(g.label) + '" aria-label="Degradê ' + escapeHtml(g.label) + '" data-add-gradient="' + i + '" style="background:linear-gradient(135deg,' + g.color1 + ',transparent)"></button>'
   ).join('') + '</div>';
   html += '<div class="divider-tiny"></div>';
   if (SITE_ICONS.length) {
@@ -3693,10 +3785,10 @@ function renderEnfeitesPanel(){
     html += '<h2>Ícones do site</h2>';
     function iconSwatchHtml(a){
       const isFav = favIcons.has(a.id);
-      return '<button class="enfeite-swatch" data-url="' + a.url + '" data-nome="' + escapeHtml(a.nome) + '" title="' + escapeHtml(a.nome) + '">' +
-        '<img src="' + a.url + '" alt="" loading="lazy" decoding="async">' +
-        '<span class="enfeite-fav' + (isFav ? ' on' : '') + '" data-fav-icon="' + a.id + '" title="' + (isFav ? 'Remover dos favoritos' : 'Favoritar') + '">' + (isFav ? '★' : '☆') + '</span>' +
-        '</button>';
+      return '<span class="enfeite-caixa"><button class="enfeite-swatch" data-url="' + a.url + '" data-nome="' + escapeHtml(a.nome) + '" title="' + escapeHtml(a.nome) + '">' +
+        '<img src="' + a.url + '" alt="" loading="lazy" decoding="async"></button>' +
+        '<button type="button" class="enfeite-fav' + (isFav ? ' on' : '') + '" data-fav-icon="' + a.id + '" aria-pressed="' + isFav + '" aria-label="Favoritar ' + escapeHtml(a.nome) + '" title="' + (isFav ? 'Remover dos favoritos' : 'Favoritar') + '">' + (isFav ? '★' : '☆') + '</button>' +
+        '</span>';
     }
     const favoritedIcons = SITE_ICONS.filter(a => favIcons.has(a.id));
     if (favoritedIcons.length) {
@@ -3730,14 +3822,16 @@ function renderEnfeitesPanel(){
     btn.addEventListener('click', () => addSpineSiteIconLayer(btn.getAttribute('data-spine-url'), btn));
   });
 
-  document.querySelectorAll('.site-icon-grid button').forEach(btn => {
+  document.querySelectorAll('.site-icon-grid .enfeite-swatch').forEach(btn => {
     btn.addEventListener('click', () => addSiteIconLayer(btn.getAttribute('data-url'), btn.getAttribute('data-nome'), btn));
   });
   document.querySelectorAll('[data-fav-icon]').forEach(el => {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
+      const foco = guardarFoco(panel);
       toggleFavorite('icons', el.getAttribute('data-fav-icon'));
       renderEnfeitesPanel();
+      devolverFoco(panel, foco);
     });
   });
 
@@ -4169,7 +4263,7 @@ function alignSelected(mode){
   afterMutate();
 }
 function renderAlignShortcuts(){
-  const btn = (mode, iconName, label) => '<button type="button" class="btn ghost small" data-align="' + mode + '" data-tooltip="' + label + '">' + icon(iconName) + '</button>';
+  const btn = (mode, iconName, label) => '<button type="button" class="btn ghost small" data-align="' + mode + '" data-tooltip="' + label + '" aria-label="' + label + '">' + icon(iconName) + '</button>';
   return '<div class="panel-section"><h2>Alinhar</h2><div class="align-shortcuts">' +
     btn('left', 'alignLeft', 'Alinhar à esquerda') + btn('hcenter', 'alignHCenter', 'Centralizar horizontal') + btn('right', 'alignRight', 'Alinhar à direita') +
     btn('top', 'alignTop', 'Alinhar ao topo') + btn('vcenter', 'alignVCenter', 'Centralizar vertical') + btn('bottom', 'alignBottom', 'Alinhar à base') +
@@ -4250,13 +4344,13 @@ function renderPropsPanel(){
         '<div><label>Opacidade</label><input type="range" id="p-opacity" min="0" max="100" value="' + Math.round(sel.opacity*100) + '"></div></div>';
       html += '<div class="prop-row"><div><label>Cor</label>' + colorSwatchHtml('p-color', sel.color) + '</div></div>';
       html += '<div class="prop-row"><div><label>Estilo</label><div class="btn-toggle-group">' +
-        '<button data-t="bold" class="' + (sel.bold?'on':'') + '"><b>N</b></button>' +
-        '<button data-t="italic" class="' + (sel.italic?'on':'') + '"><i>I</i></button>' +
+        '<button data-t="bold" aria-label="Negrito" class="' + (sel.bold?'on':'') + '"><b>N</b></button>' +
+        '<button data-t="italic" aria-label="Itálico" class="' + (sel.italic?'on':'') + '"><i>I</i></button>' +
         '</div></div></div>';
       html += '<div class="prop-row"><div><label>Alinhamento</label><div class="btn-toggle-group">' +
-        '<button data-a="left" class="' + (sel.align==='left'?'on':'') + '">◧</button>' +
-        '<button data-a="center" class="' + (sel.align==='center'?'on':'') + '">◫</button>' +
-        '<button data-a="right" class="' + (sel.align==='right'?'on':'') + '">◨</button>' +
+        '<button data-a="left" aria-label="Alinhar o texto à esquerda" class="' + (sel.align==='left'?'on':'') + '">◧</button>' +
+        '<button data-a="center" aria-label="Centralizar o texto" class="' + (sel.align==='center'?'on':'') + '">◫</button>' +
+        '<button data-a="right" aria-label="Alinhar o texto à direita" class="' + (sel.align==='right'?'on':'') + '">◨</button>' +
         '</div></div></div>';
       if (!sel.spine) {
         html += '<label class="checkline"><input type="checkbox" id="p-main-name" ' + (sel.mainName?'checked':'') + '> É o nome principal da capa</label>';
@@ -4357,7 +4451,10 @@ function renderPropsPanel(){
   html += renderMiniLayerList();
   html += renderDesignPalette();
 
+  const foco = guardarFoco(panel);
   panel.innerHTML = html;
+  ligarRotulos(panel);
+  devolverFoco(panel, foco);
   wirePropsPanel(sel);
   document.querySelectorAll('[data-align]').forEach(btn => {
     btn.addEventListener('click', () => alignSelected(btn.getAttribute('data-align')));
@@ -4381,7 +4478,7 @@ function wirePropsPanel(sel){
   const num = (id, key, isInt) => { const el = $(id); if (!el) return; el.addEventListener('change', e => { sel[key] = isInt ? Math.round(+e.target.value) : +e.target.value; afterMutate(); }); };
   num('p-x','x'); num('p-y','y'); num('p-w','w'); num('p-h','h'); num('p-size','size');
 
-  const content = $('p-content'); if (content) content.addEventListener('input', e => { sel.content = e.target.value; render(); }); if (content) content.addEventListener('change', () => afterMutate());
+  const content = $('p-content'); if (content) content.addEventListener('input', e => { sel.content = e.target.value; render(); }); if (content) { content.addEventListener('change', () => afterMutate()); avisarTextoDeExemplo(content); }
   wireFontPicker('p-font', value => { sel.font = value; afterMutate(); }, () => sel.content);
   wireColorSwatch('p-color', hex => { sel.color = hex; render(); }, () => afterMutate());
   const opacity = $('p-opacity'); if (opacity) { opacity.addEventListener('input', e => { sel.opacity = (+e.target.value)/100; render(); }); opacity.addEventListener('change', () => afterMutate()); }
@@ -5092,7 +5189,7 @@ function prepararFoto(file, role, pronto){
     avisar('Não deu para abrir "' + file.name + '". Use uma foto em JPG ou PNG, por exemplo: foto.jpg.');
     if (guidedMode) renderGuidedPanel();
   };
-  avisar('');
+  avisar(''); limparErro();
   mostrarPreparoDaFoto(true);
   const reader = new FileReader();
   reader.onerror = falhou;
@@ -5325,9 +5422,19 @@ function showToast(msg, type){
   document.getElementById('toast-msg').textContent = msg;
   iconEl.innerHTML = type === 'success' ? icon('check') : type === 'error' ? icon('x') : '';
   t.className = 'toast show' + (type ? ' type-' + type : '');
+  // erro fica na tela até a pessoa fechar (ou tentar de novo) e é anunciado na hora; os outros ficam o tempo de ler
+  const erro = type === 'error';
+  t.setAttribute('role', erro ? 'alert' : 'status');
+  document.getElementById('toast-fechar').hidden = !erro;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  if (!erro) toastTimer = setTimeout(esconderToast, Math.max(2600, String(msg).length * 60));
 }
+function esconderToast(){
+  document.getElementById('toast').classList.remove('show');
+  document.getElementById('toast-fechar').hidden = true;
+}
+function limparErro(){ if (document.getElementById('toast').classList.contains('type-error')) esconderToast(); }
+document.getElementById('toast-fechar').addEventListener('click', esconderToast);
 
 /* ============================== BALÃO DE AJUDA (hover no título/controle) ============================== */
 function findHintForHover(target){
@@ -5393,7 +5500,7 @@ async function doExport(){
     return;
   }
   const btn = document.getElementById('btn-export');
-  enviandoArte = true;
+  enviandoArte = true; limparErro();
   setBtnLoading(btn, true, 'Gerando…');
   try {
     const canvas = renderExportCanvas();
@@ -5566,7 +5673,7 @@ async function submitForApproval(){
   }
   const btn = document.getElementById('btn-submit-approval');
   const guidedBtn = document.getElementById('guided-finish-order');
-  enviandoArte = true;
+  enviandoArte = true; limparErro();
   [btn, guidedBtn].forEach(b => { if (b) setBtnLoading(b, true, 'Enviando…'); });
   try {
     const mockupDataUrl = mockupToDataUrl();
@@ -6391,20 +6498,34 @@ async function renderCustomerDirectory(panelId, isAdmin){
       return !r.erro || whats.value === whats.defaultValue;
     };
     if (whats) whats.addEventListener('blur', conferirWhats);
+    // os outros campos: mesma regra do servidor, com a mensagem ao lado e um exemplo
+    const regras = {
+      nome: v => v.trim() ? '' : 'Informe o nome completo. Exemplo: Ana Oliveira.',
+      usuario: v => v.trim() ? '' : 'Informe o usuário de acesso. Exemplo: ana.oliveira.',
+      senha: v => v.length >= 6 ? '' : 'A senha precisa de pelo menos 6 caracteres: ' + (v.length === 5 ? 'falta 1.' : 'faltam ' + (6 - v.length) + '.'),
+    };
+    const campos = Object.keys(regras).map(n => form.elements[n]).filter(c => c && !c.disabled);
+    const conferir = campo => { const m = regras[campo.name](campo.value); erroNoCampo(campo, m); return !m; };
+    campos.forEach(c => {
+      // sair sem ter digitado nada num cadastro novo não é erro ainda; ao salvar, é
+      c.addEventListener('blur', () => { if (c.value || c.getAttribute('aria-invalid')) conferir(c); });
+      c.addEventListener('input', () => { if (c.getAttribute('aria-invalid')) conferir(c); });
+    });
+    form.noValidate = true;
     form.onsubmit = async e => {
       e.preventDefault();
       if (saving) return;
-      const err = dialog.querySelector('.form-error');
+      const err = dialog.querySelector('p.form-error');
       err.textContent = '';
+      const errados = campos.filter(c => !conferir(c));   // confere todos e leva ao primeiro que faltar
+      if (whats && !conferirWhats()) errados.push(whats);
+      if (errados.length){ errados[0].focus(); return; }
       const body = user ? { id:user.id } : {};
       if (!passwordOnly){
         body.nome = form.elements.nome.value.trim();
-        if (!body.nome){ err.textContent = 'Informe o nome completo.'; form.elements.nome.focus(); return; }
-        if (!conferirWhats()){ whats.focus(); return; }
         body.whatsapp = whats.value.trim();
         if (!user){
           body.usuario = form.elements.usuario.value.trim().toLowerCase();
-          if (!body.usuario){ err.textContent = 'Informe o usuário de acesso.'; form.elements.usuario.focus(); return; }
         }
         if (isAdmin && !self) body.role = form.elements.role.value;
         if (user && !self) body.ativo = form.elements.ativo.value === 'true';
@@ -6422,7 +6543,11 @@ async function renderCustomerDirectory(panelId, isAdmin){
         dialog.close();
         showToast(passwordOnly ? 'Senha atualizada.' : user ? 'Cadastro atualizado.' : 'Cadastro criado com sucesso.');
         await refresh();
-      } catch (error) { err.textContent = error.message; }
+      } catch (error) {
+        // "já existe esse usuário" aparece ao lado do campo de usuário; o resto, no fim do formulário
+        if (/nome de acesso/i.test(error.message) && form.elements.usuario && !user) erroNoCampo(form.elements.usuario, error.message);
+        else err.textContent = error.message;
+      }
       finally { saving = false; controls.forEach(el => el.disabled = false); submit.textContent = label; form.removeAttribute('aria-busy'); }
     };
     dialog.showModal();
