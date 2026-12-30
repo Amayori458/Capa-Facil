@@ -22,9 +22,11 @@ window.LaserEditor = (() => {
     return node;
   }
   function debounce(fn, ms) {
-    let t = null;
-    const wrapped = (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
-    wrapped.cancel = () => clearTimeout(t);
+    let t = null, ultimos = null, rodando = null;
+    const wrapped = (...args) => { clearTimeout(t); ultimos = args; t = setTimeout(wrapped.agora, ms); };
+    // faz já o que está pendente e deixa esperar terminar
+    wrapped.agora = () => { clearTimeout(t); if (ultimos) { const a = ultimos; ultimos = null; rodando = fn(...a); } return rodando; };
+    wrapped.cancel = () => { clearTimeout(t); ultimos = null; };
     return wrapped;
   }
 
@@ -929,15 +931,24 @@ window.LaserEditor = (() => {
 
     /* ---- controles ---- */
     const busy = async (button, job) => {
-      const comFoco = button && document.activeElement === button;
+      const comFoco = button && document.activeElement === button, rotulo = button && button.innerHTML;
       if (button) { button.disabled = true; button.classList.add('is-loading'); button.setAttribute('aria-busy', 'true'); }
-      try { await job(); } catch (err) { setStatus(err.message, 'error'); } finally { if (button) { button.disabled = false; button.classList.remove('is-loading'); button.removeAttribute('aria-busy'); if (comFoco && document.activeElement === document.body) button.focus(); } }
+      try { await job(); } catch (err) { setStatus(err.message, 'error'); } finally { if (button) { button.innerHTML = rotulo; button.disabled = false; button.classList.remove('is-loading'); button.removeAttribute('aria-busy'); if (comFoco && document.activeElement === document.body) button.focus(); } }
     };
     host.addEventListener('click', async e => {
       const t = e.target;
       const btn = name => t.closest('[' + name + ']');
       if (btn('data-close')) {
-        commitSoon.cancel(); save(); abort.abort(); host.remove();
+        // quem sai logo depois de mexer não perde a última mudança: termina o texto e espera salvar
+        if (btn('data-close').disabled) return;
+        let pode = true;
+        await busy(btn('data-close'), async () => {
+          try { await refreshTextSoon.agora(); } catch (e) {}
+          commitSoon.cancel(); save();
+          if (options.antesDeSair) { btn('data-close').textContent = 'Salvando…'; setStatus('Salvando…'); pode = await options.antesDeSair(); setStatus(''); }
+        });
+        if (!pode) return;
+        abort.abort(); host.remove();
         if (options.onClose) options.onClose();
         return;
       }
@@ -1051,6 +1062,7 @@ window.LaserEditor = (() => {
       if (out.length) { selectedId = out[0].id; render(); throw new Error('Há ' + out.length + ' elemento(s) fora da área de gravação (contorno vermelho). Reposicione antes de exportar.'); }
     }
     async function exportSvg() {
+      await refreshTextSoon.agora();   // texto digitado agora mesmo entra na arte
       await options.api('/api/laser'); // confirma que a conta ainda tem o produto liberado
       checkBeforeExport();
       // texto de exemplo não vai para a máquina: mostra qual é e deixa pronto para trocar

@@ -264,6 +264,7 @@ module.exports = async (req, res) => {
     } else if (action === 'marcar_producao') {
       const isOwnerVendedora = session.role === 'vendedora' && row.vendedora_id === session.uid;
       if (session.role !== 'admin' && !isOwnerVendedora) { res.status(403).json({ error: 'Sem permissão.' }); return; }
+      if (row.status === 'producao') { res.status(200).json({ ok: true }); return; }   // nova tentativa depois de a resposta se perder
       if (row.status !== 'aprovado') { res.status(400).json({ error: 'Pedido ainda não aprovado.' }); return; }
       updates.status = 'producao';
     }
