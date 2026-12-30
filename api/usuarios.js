@@ -1,4 +1,5 @@
 const { getSupabase, requireAuth, readJsonBody, hashPassword, ALL_PRODUCTS } = require('./_auth');
+const { normalizarWhatsApp } = require('./_whatsapp');
 
 module.exports = async (req, res) => {
   const session = requireAuth(req, res, { roles: ['admin', 'vendedora'] });
@@ -22,7 +23,9 @@ module.exports = async (req, res) => {
     const nome = (body.nome || '').trim().slice(0, 120);
     const usuario = (body.usuario || '').trim().toLowerCase().slice(0, 60);
     const senha = body.senha || '';
-    const whatsapp = (body.whatsapp || '').replace(/\D/g, '').slice(0, 20) || null;
+    const whats = normalizarWhatsApp(body.whatsapp);
+    if (whats.erro) { res.status(400).json({ error: 'WhatsApp: ' + whats.erro }); return; }
+    const whatsapp = whats.numero || null;
     let role, criado_por_vendedora_id;
     if (isAdmin) {
       role = body.role === 'admin' ? 'admin' : body.role === 'vendedora' ? 'vendedora' : 'cliente';
@@ -80,7 +83,17 @@ module.exports = async (req, res) => {
       if (!body.produtos.every(p => ALL_PRODUCTS.includes(p))) { res.status(400).json({ error: 'Produto inválido.' }); return; }
       updates.produtos = Array.from(new Set(body.produtos));
     }
-    if (typeof body.whatsapp === 'string') updates.whatsapp = body.whatsapp.replace(/\D/g, '').slice(0, 20) || null;
+    if (typeof body.whatsapp === 'string') {
+      const whats = normalizarWhatsApp(body.whatsapp);
+      if (!whats.erro) updates.whatsapp = whats.numero || null;
+      else {
+        // cadastro antigo com número incompleto: deixa salvar o resto; só recusa número novo que está errado
+        const { data: antes } = await supabase.from('usuarios').select('whatsapp').eq('id', id).maybeSingle();
+        const digitos = body.whatsapp.replace(/\D/g, '');
+        if (!antes || (antes.whatsapp || '') !== digitos) { res.status(400).json({ error: 'WhatsApp: ' + whats.erro }); return; }
+        updates.whatsapp = antes.whatsapp;
+      }
+    }
     if (typeof body.senha === 'string' && body.senha) {
       if (body.senha.length < 6) { res.status(400).json({ error: 'Senha precisa ter 6+ caracteres.' }); return; }
       updates.senha_hash = hashPassword(body.senha);

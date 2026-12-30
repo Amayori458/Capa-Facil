@@ -719,7 +719,7 @@
   .customer-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0;}
   .customer-dialog label{display:grid;gap:7px;font-size:12px;font-weight:600;}
   .customer-field-wide{grid-column:1/-1;}.customer-password{display:flex;gap:8px;}.customer-password input{min-width:0;}
-  .customer-dialog .form-error{color:var(--danger);min-height:18px;}.customer-dialog .customers-actions{justify-content:flex-end;margin-top:18px;}
+  .customer-dialog .form-error{color:var(--danger);min-height:18px;}.customer-dialog .campo-erro{min-height:0;font-weight:400;}.customer-dialog input[aria-invalid=true]{border-color:var(--danger);}.customer-dialog .customers-actions{justify-content:flex-end;margin-top:18px;}
   @media(max-width:760px){.dash-shell{flex-direction:column;}.dash-sidebar{width:100%;flex-direction:row;padding:10px;gap:6px;border-right:0;border-bottom:1px solid var(--border);overflow-x:auto;}.dash-nav-btn{flex:none;white-space:nowrap;}.dash-sidebar .dash-nav-label,.dash-nav-divider{display:none;}}
   @media(max-width:600px){.admin-body{padding:56px 14px 40px;}.customers-head h1{font-size:24px;}.customers-stats{gap:8px;}.customers-stat{padding:12px;}.customers-stat strong{font-size:24px;}.customer-row{flex-wrap:wrap;}.customer-row>.customers-actions{width:100%;justify-content:flex-end;}.customers-filters{padding:14px;}.customers-list{padding:0 14px;}.customer-form-grid{grid-template-columns:1fr;}.customers-filters label{flex:1;min-width:130px;}.customers-filters label:first-child{flex-basis:100%;}#user-bar-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.customer-dialog{padding:20px;}}
   @media(prefers-reduced-motion:reduce){.btn,.dash-nav-btn{transition:none;}}
@@ -5619,10 +5619,52 @@ document.getElementById('btn-save-template').addEventListener('click', async () 
     setBtnLoading(btn, false);
   }
 });
+// WhatsApp em qualquer formato → só os números, com DDD. Cópia da regra do servidor (api/_whatsapp.js).
+function normalizarWhatsApp(valor){
+  const texto = String(valor || '').trim();
+  let d = texto.replace(/\D/g, '');
+  if (!d) return { numero: '' };
+  const exemplo = ' Exemplo: (17) 99999-9999.';
+  if (texto[0] === '+' && !d.startsWith('55')) return d.length >= 8 && d.length <= 15 ? { numero: d } : { erro: 'Número de fora do Brasil incompleto. Exemplo: +351 912 345 678.' };
+  d = d.replace(/^0+/, '');
+  if (d.startsWith('55') && d.length >= 12) d = d.slice(2).replace(/^0+/, '');
+  if (d.length < 10) return { erro: (d.length === 8 || d.length === 9 ? 'Falta o DDD.' : 'Falta número.') + exemplo };
+  if (d.length > 11) return { erro: 'Tem número a mais.' + exemplo };
+  if (d[1] === '0') return { erro: 'Esse DDD não existe.' + exemplo };
+  if (d.length === 10 && d[2] >= '6') return { erro: 'Falta um número: celular tem 9 dígitos depois do DDD.' + exemplo };
+  if (d.length === 11 && d[2] !== '9') return { erro: 'Confira o número: celular começa com 9 depois do DDD.' + exemplo };
+  return { numero: d };
+}
+function mostrarWhatsApp(d){
+  return /^\d{10,11}$/.test(d) ? '(' + d.slice(0, 2) + ') ' + d.slice(2, -4) + '-' + d.slice(-4) : d;
+}
+// Mensagem de erro ao lado do campo (dentro do <label>), ligada a ele para o leitor de tela. Sem texto, limpa.
+function erroNoCampo(input, msg){
+  const dono = input.closest('label') || input.parentElement;
+  let el = dono.querySelector('.campo-erro');
+  if (!msg) {
+    if (!el) return;
+    input.removeAttribute('aria-invalid');
+    const outros = (input.getAttribute('aria-describedby') || '').split(' ').filter(id => id && id !== el.id).join(' ');
+    if (outros) input.setAttribute('aria-describedby', outros); else input.removeAttribute('aria-describedby');
+    el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement('span');
+    el.className = 'form-error campo-erro'; el.id = uid('erro-campo-'); el.setAttribute('role', 'alert');
+    dono.appendChild(el);
+    input.setAttribute('aria-describedby', ((input.getAttribute('aria-describedby') || '') + ' ' + el.id).trim());
+  }
+  input.setAttribute('aria-invalid', 'true');
+  if (el.textContent !== msg) el.textContent = msg;
+}
 function waMeLink(phoneDigits, message){
   const digits = (phoneDigits || '').replace(/\D/g, '');
   if (!digits) return null;
-  const withCountry = digits.length <= 11 ? '55' + digits : digits;
+  // cadastro antigo pode ter zero ou 55 na frente: o link sai sempre como 55 + DDD + número
+  const limpo = normalizarWhatsApp(digits).numero || digits;
+  const withCountry = limpo.length <= 11 ? '55' + limpo : limpo;
   return 'https://wa.me/' + withCountry + '?text=' + encodeURIComponent(message);
 }
 
@@ -6322,7 +6364,7 @@ async function renderCustomerDirectory(panelId, isAdmin){
     dialog.innerHTML = `<form><h2 id="${prefix}-title">${title}</h2><p>${passwordOnly ? 'Defina uma nova senha para ' + escapeHtml(user.nome) + '.' : 'Preencha os dados abaixo. Os campos com * são obrigatórios.'}</p><div class="customer-form-grid">
       ${!passwordOnly ? `<label class="customer-field-wide">Nome completo *<input name="nome" required maxlength="120" autocomplete="name" value="${escapeHtml(user ? user.nome : '')}" placeholder="Ex.: Ana Oliveira"></label>
       <label>Usuário de acesso *<input name="usuario" required maxlength="60" autocapitalize="none" spellcheck="false" autocomplete="off" ${user ? 'disabled' : ''} value="${escapeHtml(user ? user.usuario : '')}" placeholder="Ex.: ana.oliveira"></label>
-      <label>WhatsApp (opcional)<input name="whatsapp" type="tel" maxlength="25" autocomplete="tel" value="${escapeHtml(user && user.whatsapp || '')}" placeholder="DDD + número"></label>
+      <label>WhatsApp (opcional)<input name="whatsapp" type="tel" maxlength="25" autocomplete="tel" value="${escapeHtml(mostrarWhatsApp(user && user.whatsapp || ''))}" placeholder="(17) 99999-9999"></label>
       ${isAdmin ? `<label>Perfil de acesso<select name="role" ${self ? 'disabled' : ''}>${Object.entries(roles).map(([value,label]) => `<option value="${value}" ${value === (user ? user.role : 'cliente') ? 'selected' : ''}>${label}</option>`).join('')}</select></label>` : ''}
       ${user ? `<label>Acesso<select name="ativo" ${self ? 'disabled' : ''}><option value="true" ${user.ativo ? 'selected' : ''}>Liberado</option><option value="false" ${!user.ativo ? 'selected' : ''}>Bloqueado</option></select></label>` : ''}` : ''}
       ${!user || passwordOnly ? '<label class="customer-field-wide">Senha *<span class="customer-password"><input name="senha" type="password" required minlength="6" autocomplete="new-password" aria-describedby="' + prefix + '-password-help"><button type="button" class="btn small" data-reveal aria-pressed="false">Mostrar</button></span><span id="' + prefix + '-password-help">Use pelo menos 6 caracteres.</span></label>' : ''}
@@ -6340,6 +6382,15 @@ async function renderCustomerDirectory(panelId, isAdmin){
       reveal.textContent = input.type === 'password' ? 'Mostrar' : 'Ocultar';
       reveal.setAttribute('aria-pressed', String(input.type === 'text'));
     };
+    // confere ao sair do campo; número antigo que ninguém mexeu só recebe o aviso, não impede salvar
+    const whats = form.elements.whatsapp;
+    const conferirWhats = () => {
+      const r = normalizarWhatsApp(whats.value);
+      if (!r.erro && r.numero) whats.value = mostrarWhatsApp(r.numero);
+      erroNoCampo(whats, r.erro || '');
+      return !r.erro || whats.value === whats.defaultValue;
+    };
+    if (whats) whats.addEventListener('blur', conferirWhats);
     form.onsubmit = async e => {
       e.preventDefault();
       if (saving) return;
@@ -6349,7 +6400,8 @@ async function renderCustomerDirectory(panelId, isAdmin){
       if (!passwordOnly){
         body.nome = form.elements.nome.value.trim();
         if (!body.nome){ err.textContent = 'Informe o nome completo.'; form.elements.nome.focus(); return; }
-        body.whatsapp = form.elements.whatsapp.value.trim();
+        if (!conferirWhats()){ whats.focus(); return; }
+        body.whatsapp = whats.value.trim();
         if (!user){
           body.usuario = form.elements.usuario.value.trim().toLowerCase();
           if (!body.usuario){ err.textContent = 'Informe o usuário de acesso.'; form.elements.usuario.focus(); return; }
