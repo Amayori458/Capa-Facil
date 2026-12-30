@@ -488,6 +488,10 @@
   .toast-fechar{ flex:none; width:26px; height:26px; margin:-4px -8px -4px 0; border:0; border-radius:50%; background:transparent; color:inherit; font-size:12px; line-height:1; cursor:pointer; }
   .toast-fechar:hover{ background:rgba(127,127,127,.35); }
   .toast-fechar:focus-visible{ outline:2px solid currentColor; outline-offset:-2px; }
+  .toast.com-cancelar{ pointer-events:auto; }
+  .toast-cancelar{ flex:none; margin:-4px -6px -4px 0; padding:4px 10px; border:1px solid currentColor; border-radius:99px; background:transparent; color:inherit; font:inherit; font-size:12px; cursor:pointer; }
+  .toast-cancelar:hover{ background:rgba(127,127,127,.35); }
+  .toast-cancelar:focus-visible{ outline:2px solid currentColor; outline-offset:2px; }
   .toast-icon{ display:none; flex:none; width:16px; height:16px; border-radius:50%; align-items:center; justify-content:center; }
   .toast-icon:empty{ display:none; }
   .toast-icon .icon{ width:11px; height:11px; }
@@ -895,7 +899,7 @@
 </div>
 
 <div id="app">
-  <div class="toast" id="toast" role="status"><span class="toast-icon" id="toast-icon"></span><span id="toast-msg"></span><button type="button" class="toast-fechar" id="toast-fechar" aria-label="Fechar aviso" hidden>✕</button></div>
+  <div class="toast" id="toast" role="status"><span class="toast-icon" id="toast-icon"></span><span id="toast-msg"></span><button type="button" class="toast-cancelar" id="toast-cancelar" hidden>Cancelar</button><button type="button" class="toast-fechar" id="toast-fechar" aria-label="Fechar aviso" hidden>✕</button></div>
 
   <!-- ===================== SCREEN 0 — LOGIN ===================== -->
   <section class="screen" id="screen-login">
@@ -5504,12 +5508,16 @@ window.addEventListener('keyup', (e) => {
 });
 
 let toastTimer = null;
-function showToast(msg, type){
+// aoCancelar: mostra o botão "Cancelar" enquanto a espera ainda pode ser interrompida
+let toastCancelar = null;
+function showToast(msg, type, aoCancelar){
   const t = document.getElementById('toast');
   const iconEl = document.getElementById('toast-icon');
   document.getElementById('toast-msg').textContent = msg;
   iconEl.innerHTML = type === 'success' ? icon('check') : type === 'error' ? icon('x') : type === 'loading' ? icon('refresh') : '';
-  t.className = 'toast show' + (type ? ' type-' + type : '');
+  t.className = 'toast show' + (type ? ' type-' + type : '') + (aoCancelar ? ' com-cancelar' : '');
+  toastCancelar = aoCancelar || null;
+  document.getElementById('toast-cancelar').hidden = !aoCancelar;
   // erro fica na tela até a pessoa fechar (ou tentar de novo) e é anunciado na hora; os outros ficam o tempo de ler
   const erro = type === 'error';
   t.setAttribute('role', erro ? 'alert' : 'status');
@@ -5520,9 +5528,28 @@ function showToast(msg, type){
 function esconderToast(){
   document.getElementById('toast').classList.remove('show');
   document.getElementById('toast-fechar').hidden = true;
+  document.getElementById('toast-cancelar').hidden = true; toastCancelar = null;
 }
 function limparErro(){ if (document.getElementById('toast').classList.contains('type-error')) esconderToast(); }
 document.getElementById('toast-fechar').addEventListener('click', esconderToast);
+document.getElementById('toast-cancelar').addEventListener('click', () => { const f = toastCancelar; esconderToast(); if (f) f(); });
+// Envio com a porcentagem que o navegador mede (o fetch não informa) e que pode ser cancelado por um AbortSignal.
+function enviarComProgresso(metodo, url, cabecalhos, corpo, aoAndar, sinal){
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    const cancelar = () => x.abort();
+    x.open(metodo, url);
+    Object.entries(cabecalhos).forEach(([k, val]) => x.setRequestHeader(k, val));
+    x.upload.onprogress = e => { if (e.lengthComputable && aoAndar) aoAndar(Math.floor(100 * e.loaded / e.total)); };
+    x.onload = () => { let dados = null; try { dados = JSON.parse(x.responseText); } catch (e) {} resolve({ ok: x.status >= 200 && x.status < 300, status: x.status, dados }); };
+    x.onerror = () => reject(new TypeError('sem conexão com a internet'));
+    x.onabort = () => reject(erroDeCancelar());
+    x.onloadend = () => { if (sinal) sinal.removeEventListener('abort', cancelar); };
+    if (sinal) { if (sinal.aborted) return reject(erroDeCancelar()); sinal.addEventListener('abort', cancelar); }
+    x.send(corpo);
+  });
+}
+function erroDeCancelar(){ const e = new Error('cancelado'); e.cancelado = true; return e; }
 
 /* ============================== BALÃO DE AJUDA (hover no título/controle) ============================== */
 function findHintForHover(target){
@@ -5577,12 +5604,13 @@ let enviandoArte = false;   // um envio por vez, venha do botão de cima, do pas
 // Registra o pedido (ou passa para produção) e espera o servidor confirmar. true = pode baixar o arquivo.
 async function registrarExportacao(filename, etapa){
   if (!currentUser || (currentPedidoId && currentPedidoStatus !== 'aprovado')) return true;   // pedido ainda não aprovado continua como está
-  await etapa(currentPedidoId ? 'Passando o pedido para produção…' : 'Registrando o pedido…');
+  if (currentPedidoId) await etapa('Passando o pedido para produção…');
   try {
     if (currentPedidoId) await apiFetch('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ id: currentPedidoId, action: 'marcar_producao' }) });
-    else await recordPedido(filename);
+    else await recordPedido(filename, etapa);
     return true;
   } catch (err) {
+    if (err.cancelado) return false;
     const motivo = err instanceof TypeError ? 'sem conexão com a internet' : err.message;
     const r = await escolhaModal((currentPedidoId ? 'O pedido não passou para produção' : 'O pedido não foi registrado na lista') + ' (' + motivo + '). Se baixar assim mesmo, ' + (currentPedidoId ? 'ele continua como aprovado na lista.' : 'ele não aparece na lista de pedidos.'), { title: 'Não deu para registrar',
       opcoes: [{ valor: 'baixar', label: 'Baixar assim mesmo' }, { valor: 'tentar', label: 'Tentar de novo', principal: true }] });
@@ -5604,7 +5632,7 @@ async function doExport(){
   }
   const btn = document.getElementById('btn-export');
   enviandoArte = true; limparErro();
-  const etapa = texto => { setBtnLoading(btn, true, texto); showToast(texto, 'loading'); return pintar(); };
+  const etapa = (texto, cancelar) => { setBtnLoading(btn, true, texto); showToast(texto, 'loading', cancelar); return pintar(); };
   try {
     await etapa('Conferindo fotos e letras…');
     if (!(await conferirOuEscolher(layers, 'Baixar assim mesmo'))) { esconderToast(); return; }
@@ -5651,13 +5679,26 @@ async function apiFetch(url, opts){
   if (!res.ok) throw new Error((body && body.error) || ('Erro ' + res.status));
   return body;
 }
-async function recordPedido(nomeArquivo){
+// Igual ao apiFetch, para os envios com fotos: mostra a porcentagem e dá para cancelar enquanto o arquivo ainda está subindo.
+async function enviarPedido(bodyText, texto, etapa){
+  const c = new AbortController(), cancelar = () => c.abort();
+  await etapa(texto + '…', cancelar);
+  let ultimo = 0;
+  const r = await enviarComProgresso('POST', '/api/pedidos', { 'Content-Type': 'application/json' }, bodyText, pct => {
+    if (pct >= 100) { etapa('Salvando o pedido…'); return; }   // tudo chegou ao servidor: daqui não cancela
+    if (pct >= ultimo + 5) { ultimo = pct; etapa(texto + '… ' + pct + '%', cancelar); }
+  }, c.signal);
+  if (r.status === 413) throw new Error('o envio ficou grande demais (fotos ou ícones muito pesados). Troque por versões menores e tente de novo.');
+  if (!r.ok) throw new Error((r.dados && r.dados.error) || ('Erro ' + r.status));
+  return r.dados;
+}
+async function recordPedido(nomeArquivo, etapa){
   const mockupDataUrl = mockupToDataUrl();
   const bodyText = await fitPayload(() => ({
     numeroPedido: pedido.trim(), gabaritoId: gabarito.id, gabaritoLabel: gabarito.label, nomeArquivo, mockupDataUrl,
     designJson: { layers: layers.map(l => { const c = Object.assign({}, l); delete c._img; return c; }), background, pedido, coverMode, envioId: idDoEnvio() },
   }));
-  await apiFetch('/api/pedidos', { method: 'POST', body: bodyText });
+  await enviarPedido(bodyText, 'Registrando o pedido', etapa);
 }
 
 /* ============================== APROVAÇÃO: mockup simples + envio ============================== */
@@ -5778,7 +5819,7 @@ async function submitForApproval(){
   const btn = document.getElementById('btn-submit-approval');
   const guidedBtn = document.getElementById('guided-finish-order');
   enviandoArte = true; limparErro();
-  const etapa = texto => { [btn, guidedBtn].forEach(b => { if (b) setBtnLoading(b, true, texto); }); showToast(texto, 'loading'); return pintar(); };
+  const etapa = (texto, cancelar) => { [btn, guidedBtn].forEach(b => { if (b) setBtnLoading(b, true, texto); }); showToast(texto, 'loading', cancelar); return pintar(); };
   try {
     await etapa('Conferindo fotos e letras…');
     if (!(await conferirOuEscolher(layers, 'Enviar assim mesmo'))) { esconderToast(); return; }
@@ -5794,15 +5835,14 @@ async function submitForApproval(){
       if (currentUser.role === 'vendedora') body.clienteId = selectedClienteId;
       return body;
     });
-    await etapa('Enviando o pedido…');
-    const { atualizado } = (await apiFetch('/api/pedidos', { method: 'POST', body: bodyText })) || {};
+    const { atualizado } = (await enviarPedido(bodyText, 'Enviando o pedido', etapa)) || {};
     localStorage.removeItem(draftKey(gabarito.id));
     showToast(!atualizado ? 'Enviado para aprovação!' : currentUser.role === 'vendedora' ? 'Pedido atualizado e enviado de novo. Mande o link novo para o cliente.' : 'Pedido atualizado e enviado de novo.', 'success');
     document.querySelectorAll('.screen').forEach(s => s.hidden = true);
     document.getElementById('screen-select').hidden = false;
     renderGabaritoGrid();
   } catch (err) {
-    showToast(err instanceof TypeError ? 'A internet caiu e o envio não foi confirmado. Nada se perdeu: confira a conexão e envie de novo.' : err.falta ? err.message : 'Não foi possível enviar: ' + err.message, 'error');
+    showToast(err.cancelado ? 'Envio cancelado. A capa continua como estava.' : err instanceof TypeError ? 'A internet caiu e o envio não foi confirmado. Nada se perdeu: confira a conexão e envie de novo.' : err.falta ? err.message : 'Não foi possível enviar: ' + err.message, err.cancelado ? undefined : 'error');
   } finally {
     enviandoArte = false;
     [btn, guidedBtn].forEach(b => { if (b) setBtnLoading(b, false); });
@@ -6122,11 +6162,11 @@ async function renderAdminPedidos(){
       '<input type="text" id="pedidos-search" placeholder="Buscar por nº do pedido, cliente, vendedora ou gabarito…" style="width:100%;border:1px solid var(--border);border-radius:8px;padding:7px 10px 7px 32px;background:var(--surface);color:inherit;font:inherit"></div>';
     if (comMockupCount) {
       toolbarHtml += '<button class="btn ghost small" id="btn-atualizar-todos-mockups">' + icon('refresh') + ' Atualizar todos os mockups (' + comMockupCount + ')</button>' +
-        '<span class="hint-label" id="atualizar-mockups-status"></span>';
+        '<span class="hint-label" id="atualizar-mockups-status" role="status"></span>';
     }
     if (aprovadosHoje.length) {
       toolbarHtml += '<button class="btn primary small" id="btn-exportar-aprovados-hoje">' + icon('download') + ' Exportar aprovados de hoje (' + aprovadosHoje.length + ')</button>' +
-        '<span class="hint-label" id="exportar-aprovados-status"></span>';
+        '<span class="hint-label" id="exportar-aprovados-status" role="status"></span>';
     }
     toolbarHtml += '</div><div class="pedidos-filters" id="pedidos-filters" role="group" aria-label="Filtrar por status"></div></div><div id="pedidos-table-wrap"></div>';
     panel.innerHTML = toolbarHtml;
@@ -6247,12 +6287,12 @@ async function renderAdminPedidos(){
       btnAtualizarTodos.addEventListener('click', async () => {
         const alvo = pedidos.filter(p => p.mockup_url);
         if (!(await confirmModal('Regerar o mockup de ' + alvo.length + ' pedido(s) com o visual novo? Isso substitui o mockup atual de cada um.', { title: 'Atualizar todos os mockups', confirmLabel: 'Atualizar' }))) return;
-        btnAtualizarTodos.disabled = true;
+        const lote = iniciarLote(btnAtualizarTodos);
         const statusEl = document.getElementById('atualizar-mockups-status');
         let ok = 0, semArte = 0, falhou = 0;
-        for (let i = 0; i < alvo.length; i++) {
+        for (let i = 0; i < alvo.length && !lote.parou; i++) {
           const p = alvo[i];
-          if (statusEl) statusEl.textContent = 'Atualizando ' + (i + 1) + '/' + alvo.length + '…';
+          if (statusEl) statusEl.textContent = 'Atualizando ' + (i + 1) + ' de ' + alvo.length + '…';
           try {
             await generateMockupForPedido(p.id, p.gabarito_id);
             ok++;
@@ -6261,8 +6301,8 @@ async function renderAdminPedidos(){
           }
         }
         if (statusEl) statusEl.textContent = '';
-        btnAtualizarTodos.disabled = false;
-        showToast('Mockups atualizados: ' + ok + ' ok' + (semArte ? ', ' + semArte + ' sem arte salva (pulados)' : '') + (falhou ? ', ' + falhou + ' com erro' : '') + '.', falhou ? 'error' : 'success');
+        lote.fim();
+        showToast((lote.parou ? 'Parado por você. ' : '') + 'Mockups atualizados: ' + ok + ' de ' + alvo.length + (semArte ? ', ' + semArte + ' sem arte salva (pulados)' : '') + (falhou ? ', ' + falhou + ' com erro' : '') + '.', falhou ? 'error' : 'success');
         renderAdminPedidos();
       });
     }
@@ -6270,25 +6310,34 @@ async function renderAdminPedidos(){
     if (btnExportarAprovados) {
       btnExportarAprovados.addEventListener('click', async () => {
         if (!(await confirmModal('Baixar a arte de produção (300 DPI) de ' + aprovadosHoje.length + ' pedido(s) aprovado(s) hoje? Cada um baixa como um arquivo separado.', { title: 'Exportar aprovados de hoje', confirmLabel: 'Exportar' }))) return;
-        btnExportarAprovados.disabled = true;
+        const lote = iniciarLote(btnExportarAprovados), falhas = [];
+        let ok = 0;
         const statusEl = document.getElementById('exportar-aprovados-status');
-        for (let i = 0; i < aprovadosHoje.length; i++) {
+        for (let i = 0; i < aprovadosHoje.length && !lote.parou; i++) {
           const p = aprovadosHoje[i];
-          if (statusEl) statusEl.textContent = 'Exportando ' + (i + 1) + '/' + aprovadosHoje.length + '…';
+          if (statusEl) statusEl.textContent = 'Exportando ' + (i + 1) + ' de ' + aprovadosHoje.length + '…';
           try {
             await downloadArteForPedido(p.id, p.gabarito_id, p.numero_pedido, true);
-          } catch (err) {
-            showToast('Erro no pedido "' + p.numero_pedido + '": ' + err.message, 'error');
-          }
+            ok++;
+          } catch (err) { falhas.push(p.numero_pedido + ' (' + err.message.replace(/\.$/, '') + ')'); }
         }
         if (statusEl) statusEl.textContent = '';
-        btnExportarAprovados.disabled = false;
-        showToast('Exportação concluída.', 'success');
+        lote.fim();
+        showToast((lote.parou ? 'Parado por você. ' : '') + ok + ' de ' + aprovadosHoje.length + ' arte(s) baixada(s).' + (falhas.length ? ' Não baixou: ' + falhas.join('; ') + '.' : ''), falhas.length ? 'error' : lote.parou ? undefined : 'success');
       });
     }
   } catch (err) {
     panel.innerHTML = '<p class="empty-hint">Erro ao carregar pedidos: ' + escapeHtml(err.message) + '</p>';
   }
+}
+// Trabalho em lote: trava o botão e põe ao lado dele um "Parar", que termina o pedido em andamento e não começa o próximo.
+function iniciarLote(btn){
+  const lote = { parou: false, fim: () => { const f = document.activeElement === parar; parar.remove(); btn.disabled = false; if (f) btn.focus(); } };
+  const parar = document.createElement('button');
+  parar.type = 'button'; parar.className = 'btn'; parar.textContent = 'Parar';
+  parar.addEventListener('click', () => { lote.parou = true; parar.disabled = true; parar.textContent = 'Parando…'; });
+  btn.disabled = true; btn.after(parar); parar.focus();
+  return lote;
 }
 function wireAdminPedidosRows(panel){
     panel.querySelectorAll('.pedido-aprovar-admin').forEach(btn => {
@@ -7141,9 +7190,9 @@ function loadImageAsync(src){
 }
 async function downloadArteForPedido(pedidoId, gabaritoId, numeroPedido, emLote){
   const g = GABARITOS.find(x => x.id === gabaritoId);
-  if (!g) { showToast('Gabarito desse pedido não existe mais.'); return; }
+  if (!g) throw new Error('Gabarito desse pedido não existe mais.');
   const { pedido: full } = await apiFetch('/api/pedidos?id=' + encodeURIComponent(pedidoId));
-  if (!full.design_json) { showToast('Esse pedido não tem uma arte salva pra baixar.'); return; }
+  if (!full.design_json) throw new Error('Esse pedido não tem uma arte salva pra baixar.');
 
   // Renderiza fora da sessão de edição ativa — salva/restaura o estado global pra não bagunçar
   // um editor que porventura já esteja aberto (embora as telas sejam mutuamente exclusivas).
