@@ -4,7 +4,7 @@ const { getSupabase, readJsonBody } = require('./_auth');
 // direto pelo celular. Só enxerga o UM pedido dono do token, nos mesmos campos que o fluxo
 // autenticado de cliente já expõe (nunca design_json/mockup_storage_path), e só age enquanto
 // o pedido está 'aguardando_aprovacao_cliente' — depois disso o token vira, na prática, inerte.
-const PUBLIC_COLUMNS = 'id,numero_pedido,gabarito_label,mockup_url,status,motivo_reprovacao';
+const PUBLIC_COLUMNS = 'id,numero_pedido,gabarito_id,gabarito_label,mockup_url,status,motivo_reprovacao';
 
 function validPonto(p){
   if (!p || typeof p !== 'object') return null;

@@ -813,6 +813,7 @@
   }
   @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .skeleton::after{ background:linear-gradient(90deg, transparent, rgba(255,255,255,.09), transparent); background-size:180% 100%; } }
   :root[data-theme="dark"] .skeleton::after{ background:linear-gradient(90deg, transparent, rgba(255,255,255,.09), transparent); background-size:180% 100%; }
+  .so-leitor{ position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .skeleton-row{ height:14px; margin:4px 0; }
   .skeleton-table td{ padding:12px 10px; }
   .skeleton-card{ border-radius:12px; aspect-ratio:4/3; }
@@ -857,7 +858,7 @@
   }
   .modal-box textarea:focus-visible{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-tint); }
   .adj-pin-wrap{ position:relative; margin-bottom:10px; border-radius:9px; overflow:hidden; cursor:crosshair; line-height:0; border:1px solid var(--border); }
-  .adj-pin-img{ width:100%; display:block; }
+  .adj-pin-img{ width:100%; height:auto; display:block; }
   .adj-pin-dot{
     position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%;
     background:var(--danger); border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4); pointer-events:none;
@@ -5727,6 +5728,13 @@ function mockupToDataUrl(){
   }
   return renderSimpleMockupCanvas(scale).toDataURL('image/jpeg', 0.6);
 }
+// largura e altura do mockup daquele formato, para a página reservar o lugar da imagem antes de ela chegar
+function medidasDoMockup(gabaritoId){
+  const g = GABARITOS.find(x => x.id === gabaritoId);
+  if (!g) return '';
+  const s = Math.min(6, 4200 / g.w), a = safeAreaRect(g);
+  return ' width="' + Math.round(a.w * s + 46 * 2 + 56 * 2) + '" height="' + Math.round(a.h * s + 30 + 56 * 2) + '"';
+}
 function renderSimpleMockupCanvas(scaleOverride){
   const g = gabarito;
   const SCALE = scaleOverride || 6; // px por mm — leve o bastante pra web, mas nítido quando baixado/ampliado
@@ -5952,7 +5960,10 @@ async function checkSession(){
   catch (e) { currentUser = null; return false; }
 }
 async function routeAfterLogin(){
-  document.querySelectorAll('.screen').forEach(s => s.hidden = true);
+  try { localStorage.setItem(PISTA, currentUser.role === 'vendedora' ? 'vendedora' : 'capas'); } catch (e) {}
+  // cliente da vendedora: a tela atual (blocos ou login) só sai quando se sabe qual vem depois, senão ficava tudo branco
+  const conferirAntes = clienteBelongsToVendedora();
+  if (!conferirAntes) document.querySelectorAll('.screen').forEach(s => s.hidden = true);
   currentProduct = null; // quem tem mais de um produto escolhe de novo a cada entrada
   favFonts = loadFavorites('fonts'); favIcons = loadFavorites('icons'); // favoritos são por conta — recarrega agora que currentUser está definido
   loadSiteAssets(); // roda em paralelo — ícones/fontes só fazem falta dentro do editor, não pra mostrar a tela inicial
@@ -5969,6 +5980,7 @@ async function routeAfterLogin(){
       const pendentes = pedidos.filter(p => p.status === 'aguardando_aprovacao_cliente');
       if (pendentes.length) { showApprovalScreen(pendentes); return; }
     } catch (e) { /* segue pro fluxo normal se a checagem falhar */ }
+    document.querySelectorAll('.screen').forEach(s => s.hidden = true);
   }
   document.getElementById('screen-select').hidden = false;
   renderGabaritoGrid();
@@ -5995,6 +6007,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
 document.getElementById('btn-logout').addEventListener('click', async () => {
   try { await apiFetch('/api/logout', { method: 'POST' }); } catch (e) {}
   currentUser = null; currentProduct = null;
+  try { localStorage.removeItem(PISTA); } catch (e) {}
   applyUserBar();
   document.querySelectorAll('.screen').forEach(s => s.hidden = true);
   document.getElementById('screen-login').hidden = false;
@@ -6191,7 +6204,7 @@ async function renderAdminPedidos(){
         : '<div class="ped-main">' + escapeHtml(p.usuario_nome || '—') + '</div>' + (vend && vend.nome !== p.usuario_nome ? '<div class="ped-sub">vendedora: ' + escapeHtml(vend.nome) + '</div>' : '');
       const parado = isStale(p) ? '<div class="ped-sub ped-stale">Parado há ' + daysWaiting(p) + ' dias</div>' : '';
       const thumb = p.mockup_url
-        ? '<button type="button" class="ped-thumb" data-full="' + escapeHtml(p.mockup_url) + '" data-numero="' + escapeHtml(p.numero_pedido) + '" aria-label="Ampliar mockup do pedido ' + escapeHtml(p.numero_pedido) + '"><img src="' + escapeHtml(p.mockup_url) + '" alt="" decoding="async"></button>'
+        ? '<button type="button" class="ped-thumb" data-full="' + escapeHtml(p.mockup_url) + '" data-numero="' + escapeHtml(p.numero_pedido) + '" aria-label="Ampliar mockup do pedido ' + escapeHtml(p.numero_pedido) + '"><img src="' + escapeHtml(p.mockup_url) + '" alt="" loading="lazy" decoding="async"></button>'
         : '<div class="ped-thumb-empty">sem mockup</div>';
       const detalhe = [isEnc(p) ? 'Encadernado' : null, p.gabarito_label || p.gabarito_id, p.nome_arquivo].filter(Boolean).map(escapeHtml).join(' · ');
       const aguardando = STALE_STATUSES.includes(p.status);
@@ -6715,9 +6728,13 @@ async function renderCustomerDirectory(panelId, isAdmin){
 }
 
 /* ============================== PAINEL DA VENDEDORA ============================== */
+function esqueletoDoPainel(){
+  return '<p role="status" class="so-leitor">Carregando seu painel…</p><div aria-hidden="true"><div class="dash-hero"><h1 class="skeleton" style="width:200px">Olá!</h1><p class="skeleton" style="width:240px">Escolha o que fazer.</p></div>' +
+    '<div class="dash-cards">' + ('<div class="dash-card skeleton"><span class="dash-card-icon">' + icon('package') + '</span><span class="dash-card-title">Pedidos</span><span class="dash-card-desc">Acompanhe o status de cada pedido, aprove mockups e envie pra produção.</span></div>').repeat(4) + '</div></div>';
+}
 async function renderVendedoraDashboard(){
   const panel = document.getElementById('vendedora-panel-dashboard');
-  panel.innerHTML = loadingBlockHtml('Carregando seu painel…');
+  panel.innerHTML = esqueletoDoPainel();
   let pedidos = [], usuarios = [], falhou = false;
   try {
     ({ pedidos } = await apiFetch('/api/pedidos'));
@@ -6896,9 +6913,9 @@ async function renderVendedoraPedidos(){
     if (p.mockup_url) {
       const pin = p.motivo_reprovacao_ponto;
       html += pin
-        ? '<div class="adj-pin-wrap" style="margin-top:10px;cursor:default"><img src="' + p.mockup_url + '" class="adj-pin-img">' +
+        ? '<div class="adj-pin-wrap" style="margin-top:10px;cursor:default"><img src="' + p.mockup_url + '" alt="Mockup do pedido ' + escapeHtml(p.numero_pedido) + '" class="adj-pin-img" loading="lazy"' + medidasDoMockup(p.gabarito_id) + '>' +
           '<div class="adj-pin-dot" style="left:' + pin.xPct + '%;top:' + pin.yPct + '%"></div></div>'
-        : '<img src="' + p.mockup_url + '" style="max-width:100%;border-radius:8px;margin-top:10px;border:1px solid var(--border)">';
+        : '<img src="' + p.mockup_url + '" alt="Mockup do pedido ' + escapeHtml(p.numero_pedido) + '" loading="lazy"' + medidasDoMockup(p.gabarito_id) + ' style="max-width:100%;height:auto;border-radius:8px;margin-top:10px;border:1px solid var(--border)">';
     }
     if (p.motivo_reprovacao) html += '<p class="form-error" style="color:var(--danger);margin-top:6px">Ajuste pedido: ' + escapeHtml(p.motivo_reprovacao) + '</p>';
     if (p.status === 'aguardando_aprovacao_vendedora') {
@@ -7245,7 +7262,7 @@ function renderApprovalStep(){
   const p = approvalQueue[0];
   sub.textContent = (approvalQueue.length > 1 ? approvalQueue.length + ' álbuns aguardando — ' : '') + 'Pedido "' + p.numero_pedido + '"';
   let html = '';
-  if (p.mockup_url) html += '<img class="mockup-reveal" src="' + p.mockup_url + '" style="max-width:100%;border-radius:10px;border:1px solid var(--border)">';
+  if (p.mockup_url) html += '<img class="mockup-reveal" alt="Mockup do seu álbum" src="' + p.mockup_url + '"' + medidasDoMockup(p.gabarito_id) + ' style="max-width:100%;height:auto;border-radius:10px;border:1px solid var(--border)">';
   html += '<div class="prop-row" style="margin-top:14px">' +
     '<button class="btn primary" id="btn-approval-aprovar" style="flex:1">Aprovar</button>' +
     '<button class="btn ghost" id="btn-approval-reprovar" style="flex:1">Pedir ajuste</button></div>';
@@ -7294,6 +7311,7 @@ async function renderTokenApprovalScreen(token){
   document.getElementById('screen-token-approval').hidden = false;
   const sub = document.getElementById('token-approval-sub');
   const body = document.getElementById('token-approval-body');
+  body.innerHTML = '<div aria-hidden="true"><div class="skeleton" style="aspect-ratio:9/4;border-radius:10px"></div><div class="prop-row" style="margin-top:14px"><div class="skeleton" style="flex:1;height:34px"></div><div class="skeleton" style="flex:1;height:34px"></div></div></div>';
   let p;
   try {
     ({ pedido: p } = await apiFetch('/api/aprovar-token?token=' + encodeURIComponent(token)));
@@ -7311,7 +7329,7 @@ async function renderTokenApprovalScreen(token){
   }
   sub.textContent = 'Pedido "' + p.numero_pedido + '"';
   let html = '';
-  if (p.mockup_url) html += '<img class="mockup-reveal" src="' + p.mockup_url + '" style="max-width:100%;border-radius:10px;border:1px solid var(--border)">';
+  if (p.mockup_url) html += '<img class="mockup-reveal" alt="Mockup do seu álbum" src="' + p.mockup_url + '"' + medidasDoMockup(p.gabarito_id) + ' style="max-width:100%;height:auto;border-radius:10px;border:1px solid var(--border)">';
   html += '<div class="prop-row" style="margin-top:14px">' +
     '<button class="btn primary" id="btn-token-aprovar" style="flex:1">Aprovar</button>' +
     '<button class="btn ghost" id="btn-token-reprovar" style="flex:1">Pedir ajuste</button></div>';
@@ -7542,15 +7560,35 @@ async function renderAdminAssets(){
 }
 
 /* ============================== BOOT ============================== */
+// Enquanto a sessão é conferida. A pista (só o tipo da última tela) fica no navegador e sai ao sair da conta; sem ela aparece o login, como antes.
+const PISTA = 'capabuilder:ultima-tela';
+function esqueletoDaSessao(){
+  let pista = null; try { pista = localStorage.getItem(PISTA); } catch (e) {}
+  if (!pista) return () => {};
+  const tela = document.getElementById(pista === 'vendedora' ? 'screen-vendedora' : 'screen-select');
+  document.getElementById('screen-login').hidden = true;
+  tela.hidden = false; tela.inert = true; tela.setAttribute('aria-busy', 'true');
+  const textos = pista === 'vendedora' ? [] : [document.getElementById('select-title'), document.getElementById('select-lede')];
+  textos.forEach(t => t.classList.add('skeleton'));
+  if (pista === 'vendedora') document.getElementById('vendedora-panel-dashboard').innerHTML = esqueletoDoPainel();
+  else document.getElementById('gab-grid').innerHTML = skeletonCards(4);
+  return () => { tela.inert = false; tela.removeAttribute('aria-busy'); textos.forEach(t => t.classList.remove('skeleton')); };
+}
 (async function boot(){
   const aprovarToken = new URLSearchParams(location.search).get('aprovar');
   if (aprovarToken) { await renderTokenApprovalScreen(aprovarToken); return; }
   loadCustomFontsFromStorage();
+  const tirarEsqueleto = esqueletoDaSessao();
   const logged = await checkSession();
   applyUserBar();
   if (logged) {
     await routeAfterLogin();
+    tirarEsqueleto();
   } else {
+    tirarEsqueleto();
+    try { localStorage.removeItem(PISTA); } catch (e) {}
+    document.querySelectorAll('.screen').forEach(s => s.hidden = true);
+    document.getElementById('screen-login').hidden = false;
     renderGabaritoGrid();
   }
 })();
