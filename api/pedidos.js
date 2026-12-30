@@ -100,6 +100,26 @@ module.exports = async (req, res) => {
       usuario_id: session.uid, usuario_nome: session.nome,
     };
 
+    // Mesmo pedido de novo? Dois casos: a pessoa abriu um pedido para editar (vem o id), ou o mesmo envio chegou
+    // duas vezes (clique repetido, internet que caiu depois de gravar: vem a mesma marca dentro da arte).
+    let existente = null;
+    const COLUNAS = 'id,numero_pedido,status,vendedora_id,cliente_id,usuario_id,precisa_ajuda';
+    if (body.id && body.forApproval === true) {
+      const { data, error: findErr } = await supabase.from('pedidos').select(COLUNAS).eq('id', body.id).maybeSingle();
+      if (findErr) { res.status(500).json({ error: findErr.message }); return; }
+      const dono = data && (session.role === 'vendedora' ? data.vendedora_id === session.uid : session.role === 'cliente' && data.cliente_id === session.uid);
+      if (!dono) { res.status(404).json({ error: 'Pedido não encontrado.' }); return; }
+      existente = data;
+    } else if (design_json && typeof design_json.envioId === 'string' && /^[a-z0-9]{8,40}$/.test(design_json.envioId)) {
+      const { data } = await supabase.from('pedidos').select(COLUNAS).eq('usuario_id', session.uid).eq('numero_pedido', numero_pedido).eq('gabarito_id', gabarito_id)
+        .eq('design_json->>envioId', design_json.envioId).order('criado_em', { ascending: false }).limit(1);
+      existente = (data && data[0]) || null;
+    }
+    if (existente && ['aprovado', 'producao'].includes(existente.status)) {
+      res.status(409).json({ error: 'Esse pedido já foi aprovado e não pode mais ser trocado. Reabra o pedido na lista para ver a situação dele.' });
+      return;
+    }
+
     // Fluxo de aprovação — só entra em jogo quando o cliente explicitamente pede pra enviar (submitForApproval).
     // "Falar com atendente" e a exportação normal do admin/cliente legado continuam sem status/aprovação.
     if (body.forApproval === true) {
@@ -112,6 +132,7 @@ module.exports = async (req, res) => {
         insert.cliente_id = clienteId;
         insert.status = 'aguardando_aprovacao_cliente';
         // Token do link mágico — deixa a cliente aprovar direto pelo WhatsApp, sem precisar logar.
+        // Arte trocada ganha link novo: quem está com o link antigo aberto não aprova o que não viu.
         insert.approval_token = crypto.randomUUID();
       } else if (session.role === 'cliente' && session.vendedoraId) {
         insert.cliente_id = session.uid;
@@ -146,6 +167,18 @@ module.exports = async (req, res) => {
           insert.mockup_storage_path = path;
         }
       }
+    }
+
+    if (existente) {
+      // atualiza a arte do mesmo pedido; quem criou e um pedido de ajuda ainda aberto continuam como estavam
+      const updates = Object.assign({}, insert, { precisa_ajuda: !!existente.precisa_ajuda || precisa_ajuda });
+      delete updates.usuario_id; delete updates.usuario_nome;
+      if (!nome_arquivo) delete updates.nome_arquivo;
+      if (insert.status) Object.assign(updates, { motivo_reprovacao: null, motivo_reprovacao_ponto: null, aprovado_por: null, aprovado_em: null });
+      const { error: updErr } = await supabase.from('pedidos').update(updates).eq('id', existente.id);
+      if (updErr) { res.status(500).json({ error: updErr.message }); return; }
+      res.status(200).json({ ok: true, id: existente.id, atualizado: true });
+      return;
     }
 
     const { data: inserted, error } = await supabase.from('pedidos').insert(insert).select('id').single();
@@ -231,6 +264,7 @@ module.exports = async (req, res) => {
     } else if (action === 'marcar_producao') {
       const isOwnerVendedora = session.role === 'vendedora' && row.vendedora_id === session.uid;
       if (session.role !== 'admin' && !isOwnerVendedora) { res.status(403).json({ error: 'Sem permissão.' }); return; }
+      if (row.status === 'producao') { res.status(200).json({ ok: true }); return; }   // nova tentativa depois de a resposta se perder
       if (row.status !== 'aprovado') { res.status(400).json({ error: 'Pedido ainda não aprovado.' }); return; }
       updates.status = 'producao';
     }

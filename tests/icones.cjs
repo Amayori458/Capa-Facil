@@ -72,7 +72,11 @@ const window_posts = [];
       { name: 'sem-xmlns.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg viewBox="0 0 24 24"><path d="M2 2h20v20H2z"/></svg>') },
       { name: 'sem-tipo.svg', mimeType: '', buffer: Buffer.from(SQUARE_SVG) },
     ];
-    for (const c of cases) {
+    for (const [i, c] of cases.entries()) {
+      // a caixa nunca vem marcada; o primeiro arquivo entra sem marcar e fica só na capa
+      assert.equal(await page.isChecked('#icone-na-biblioteca'), false, 'caixa desmarcada antes de ' + c.name);
+      await page.click('[data-tab=enfeites]');
+      if (i > 0) await page.check('#icone-na-biblioteca');
       const before = (await page.evaluate(() => window.hook.layers())).length;
       await page.setInputFiles('#file-icon-import', { name: c.name, mimeType: c.mimeType, buffer: c.buffer });
       await page.waitForFunction(n => window.hook.layers().length > n, before, { timeout: 8000 }).catch(() => { throw new Error('não importou: ' + c.name + ' (' + Math.round(c.buffer.length / 1024) + ' KB)'); });
@@ -83,9 +87,9 @@ const window_posts = [];
       assert(l.srcLen < 1.2 * 1024 * 1024, c.name + ' ficou pesado: ' + l.srcLen);
       await page.waitForFunction(() => window.hook.layers().at(-1).loaded);
     }
-    // vendedora: o ícone importado também vai pra biblioteca da equipe (um envio por arquivo importado)
+    // vendedora: só vai pra biblioteca da equipe o ícone que ela marcou para guardar
     await page.waitForFunction(() => true);
-    assert.equal(window_posts.length, cases.length, 'cada ícone importado é enviado à biblioteca: ' + window_posts.length);
+    assert.deepEqual(window_posts.map(p => p.nome), cases.slice(1).map(c => c.name.replace(/\.[^.]+$/, '')), 'só os marcados vão para a biblioteca');
     assert(window_posts.every(p => p.tipo === 'icone' && /^data:image\/(svg\+xml|png);base64,/.test(p.dataUrl) && p.nome), 'corpo do envio');
     // painel: ligar a sombra mostra cor, desfoque, distância e força; mexer na força atualiza a camada
     await page.locator('#p-shadow-on').check();

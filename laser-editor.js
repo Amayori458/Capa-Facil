@@ -22,9 +22,11 @@ window.LaserEditor = (() => {
     return node;
   }
   function debounce(fn, ms) {
-    let t = null;
-    const wrapped = (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
-    wrapped.cancel = () => clearTimeout(t);
+    let t = null, ultimos = null, rodando = null;
+    const wrapped = (...args) => { clearTimeout(t); ultimos = args; t = setTimeout(wrapped.agora, ms); };
+    // faz já o que está pendente e deixa esperar terminar
+    wrapped.agora = () => { clearTimeout(t); if (ultimos) { const a = ultimos; ultimos = null; rodando = fn(...a); } return rodando; };
+    wrapped.cancel = () => { clearTimeout(t); ultimos = null; };
     return wrapped;
   }
 
@@ -605,7 +607,7 @@ window.LaserEditor = (() => {
         item.w = Math.max(0.5, +(r.bounds.w * emMm / item.unit).toFixed(3));
         item.x = center.x - item.w / 2; item.y = center.y - itemH(item) / 2;
         item.label = item.text.split('\n')[0].slice(0, 40) || DEFAULT_TEXT;
-        if (warn) warn.textContent = '';
+        if (warn) avisarExemplo(item);
         commit();
       } catch (e) {
         if (textJobs.get(item.id) !== job) return;
@@ -749,8 +751,13 @@ window.LaserEditor = (() => {
             .map(a => '<button type="button" class="btn small icon" data-alignto="' + a[0] + '" title="' + a[2] + '" aria-label="' + a[2] + '">' + iconHtml(a[1]) + '</button>').join('') + '</div></div>' +
         '<div class="le-row"><button type="button" class="btn" data-dup>' + iconHtml('copy') + ' Duplicar</button><button type="button" class="btn danger" data-del>' + iconHtml('trash') + ' Excluir</button></div></section>';
       box.innerHTML = html;
-      if (item.type === 'text') { q('[data-text]').value = item.text; buildFontList(); }
+      if (item.type === 'text') { q('[data-text]').value = item.text; avisarExemplo(item); buildFontList(); }
       else q('[data-iconname]').textContent = item.label;
+    }
+    // ao lado do campo, enquanto o texto ainda for o de exemplo
+    function avisarExemplo(item) {
+      const n = q('[data-textwarn]');
+      if (n) n.textContent = item.text.trim() === DEFAULT_TEXT ? 'Este texto é só um exemplo: escreva o que vai ser gravado.' : '';
     }
     function buildFontList() {
       const item = sel(), list = q('[data-fonts]');
@@ -772,9 +779,10 @@ window.LaserEditor = (() => {
       if (!list.children.length) list.innerHTML = '<p class="le-hint">Nenhuma fonte com esse nome.</p>';
     }
     const buildFontListSoon = debounce(buildFontList, 250);
+    let campoParaVoltar = null;
     function setIfIdle(selector, value) {
       const el = q(selector);
-      if (el && document.activeElement !== el) el.value = value;
+      if (el && (document.activeElement !== el || el === campoParaVoltar)) el.value = value;
     }
     function syncPanels() {
       const item = sel();
@@ -923,14 +931,24 @@ window.LaserEditor = (() => {
 
     /* ---- controles ---- */
     const busy = async (button, job) => {
-      if (button) button.disabled = true;
-      try { await job(); } catch (err) { setStatus(err.message, 'error'); } finally { if (button) button.disabled = false; }
+      const comFoco = button && document.activeElement === button, rotulo = button && button.innerHTML;
+      if (button) { button.disabled = true; button.classList.add('is-loading'); button.setAttribute('aria-busy', 'true'); }
+      try { await job(); } catch (err) { setStatus(err.message, 'error'); } finally { if (button) { button.innerHTML = rotulo; button.disabled = false; button.classList.remove('is-loading'); button.removeAttribute('aria-busy'); if (comFoco && document.activeElement === document.body) button.focus(); } }
     };
     host.addEventListener('click', async e => {
       const t = e.target;
       const btn = name => t.closest('[' + name + ']');
       if (btn('data-close')) {
-        commitSoon.cancel(); save(); abort.abort(); host.remove();
+        // quem sai logo depois de mexer não perde a última mudança: termina o texto e espera salvar
+        if (btn('data-close').disabled) return;
+        let pode = true;
+        await busy(btn('data-close'), async () => {
+          try { await refreshTextSoon.agora(); } catch (e) {}
+          commitSoon.cancel(); save();
+          if (options.antesDeSair) { btn('data-close').textContent = 'Salvando…'; setStatus('Salvando…'); pode = await options.antesDeSair(); setStatus(''); }
+        });
+        if (!pode) return;
+        abort.abort(); host.remove();
         if (options.onClose) options.onClose();
         return;
       }
@@ -981,6 +999,14 @@ window.LaserEditor = (() => {
       if (t.matches('[data-lh]') && item) { item.lineHeight = +t.value; q('[data-lh-out]').textContent = item.lineHeight.toFixed(2); refreshTextSoon(item); return; }
       if (t.matches('[data-ls]') && item) { item.letterSpacing = +t.value / 100; q('[data-ls-out]').textContent = t.value + '%'; refreshTextSoon(item); }
     });
+    // medida apagada volta à anterior (antes valia zero e o elemento pulava de lugar)
+    function medidaVazia(campo) {
+      const zeraTamanho = campo.matches('[data-iw], [data-ih]') && !(+campo.value > 0);
+      if (campo.type !== 'number' || (campo.value.trim() !== '' && !zeraTamanho)) return false;
+      campoParaVoltar = campo; syncPanels(); campoParaVoltar = null;
+      setStatus('Digite um número' + (zeraTamanho ? ' maior que zero' : '') + '. Exemplo: ' + campo.value.replace('.', ',') + '. A medida voltou ao valor anterior.', 'error');
+      return true;
+    }
     host.addEventListener('change', e => {
       const t = e.target, item = sel();
       if (t.matches('[data-preset]')) {
@@ -996,6 +1022,7 @@ window.LaserEditor = (() => {
           return;
         }
       }
+      if (t.matches('[data-margin]') && medidaVazia(t)) return;
       if (t.matches('[data-margin]')) { state.margin = clamp(t.value, 0, 100, 0); commit(); return; }
       if (t.matches('[data-material]')) { state.material = t.value === 'tecido' ? 'tecido' : 'courino'; commit(); return; }
       if (t.matches('[data-ident]')) { state.ident = t.value.slice(0, 60); commit(); return; }
@@ -1009,6 +1036,7 @@ window.LaserEditor = (() => {
         return;
       }
       if (!item) return;
+      if (medidaVazia(t)) return;
       const v = +t.value;
       if (t.matches('[data-x]') && Number.isFinite(v)) { moveAabbTo(item, v, null); commit(); }
       else if (t.matches('[data-y]') && Number.isFinite(v)) { moveAabbTo(item, null, v); commit(); }
@@ -1027,14 +1055,23 @@ window.LaserEditor = (() => {
       a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
     }
+    const ehExemplo = it => it.type === 'text' && String(it.text || '').trim() === DEFAULT_TEXT;
     function checkBeforeExport() {
       if (!state.items.length) throw new Error('Adicione pelo menos um texto ou ícone.');
       const out = state.items.filter(i => itemIssue(state, i) === 'error');
       if (out.length) { selectedId = out[0].id; render(); throw new Error('Há ' + out.length + ' elemento(s) fora da área de gravação (contorno vermelho). Reposicione antes de exportar.'); }
     }
     async function exportSvg() {
+      await refreshTextSoon.agora();   // texto digitado agora mesmo entra na arte
       await options.api('/api/laser'); // confirma que a conta ainda tem o produto liberado
       checkBeforeExport();
+      // texto de exemplo não vai para a máquina: mostra qual é e deixa pronto para trocar
+      const exemplo = state.items.find(ehExemplo);
+      if (exemplo) {
+        selectedId = exemplo.id; render();
+        const ta = q('[data-text]'); if (ta) { ta.focus(); ta.select(); }
+        throw new Error('"' + DEFAULT_TEXT + '" é só um exemplo. Escreva o texto que vai ser gravado ou exclua esse elemento.');
+      }
       const format = q('[data-format]').value;
       const name = exportName(state);
       if (format === 'ai') downloadBlob(new Blob([buildPdfAi(state)], { type: 'application/illustrator' }), name.replace(/\.svg$/, '.ai'));
