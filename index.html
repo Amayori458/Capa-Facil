@@ -263,6 +263,12 @@
     display:flex; align-items:center; justify-content:space-between; width:100%; background:none; border:none;
     padding:0; margin-bottom:10px; cursor:pointer; text-align:left;
   }
+  .mais-opcoes summary{ list-style:none; cursor:pointer; color:var(--ink); font-size:13px; font-weight:500; padding:6px 2px; }
+  .mais-opcoes summary::-webkit-details-marker{ display:none; }
+  .mais-opcoes summary:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:6px; }
+  .mais-opcoes:not([open]) .chev{ transform:rotate(-90deg); }
+  .mais-opcoes[open] summary{ margin-bottom:10px; }
+  .mais-opcoes .btn{ margin-bottom:8px; }
   .collapsible-header h2{ margin-bottom:0; }
   .collapsible-header .chev{ font-size:10px; color:var(--ink-muted); transition:transform .15s ease; flex:none; }
   .collapsible-header[aria-expanded="false"] .chev{ transform:rotate(-90deg); }
@@ -2163,16 +2169,18 @@ function renderGuidedStepRevisao(){
     '<p class="form-error" id="guided-impede" role="status" style="color:var(--danger)"></p>' +
     '<p class="hint-label">' + (approval ? 'Gera um mockup e manda para aprovação antes da produção.' : 'Registra o pedido e gera o arquivo pra impressão.') + '</p>' +
     '<div class="divider-tiny"></div>' +
+    '<details class="mais-opcoes" id="guided-mais"' + (guidedMaisAberto ? ' open' : '') + '><summary class="collapsible-header">Mais opções<span class="chev" aria-hidden="true">▾</span></summary>' +
     '<button class="btn" id="guided-manual-edit" style="width:100%">Fazer um ajuste manual</button>' +
     '<p class="hint">Abre o editor completo com tudo que você já montou, pra mexer em qualquer detalhe.</p>' +
-    '<div class="divider-tiny"></div>' +
     '<button class="btn" id="guided-ask-help" style="width:100%">Falar com um atendente</button>' +
-    '<p class="hint">Avisamos nossa equipe pra dar uma olhada e te ajudar com esse pedido.</p>';
+    '<p class="hint">Avisamos nossa equipe pra dar uma olhada e te ajudar com esse pedido.</p></details>';
   return { body, nextDisabled: false };
 }
+let guidedMaisAberto = false;   // o painel é refeito a cada mudança: lembra se "Mais opções" estava aberto
 function wireGuidedStepRevisao(){
   document.getElementById('guided-finish-order').addEventListener('click', needsApprovalFlow() ? submitForApproval : doExport);
   document.getElementById('guided-finish-order').disabled = issues.some(i => i.level === 'error');
+  document.getElementById('guided-mais').addEventListener('toggle', e => { guidedMaisAberto = e.target.open; });
   document.getElementById('guided-manual-edit').addEventListener('click', exitGuidedModeToManual);
   document.getElementById('guided-ask-help').addEventListener('click', flagPedidoForHelp);
 }
