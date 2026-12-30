@@ -3903,6 +3903,9 @@ function renderEnfeitesPanel(){
   html += '<button class="btn small" id="btn-import-icon" style="width:100%">＋ Importar ícone (SVG, PNG, JPG)</button>';
   html += '<input type="file" id="file-icon-import" accept="image/svg+xml,.svg,image/png,image/webp,image/jpeg,image/gif,.png,.webp,.jpg,.jpeg,.gif" hidden>';
   html += '<p class="hint" style="margin-top:6px">Envie um ícone próprio — depois é possível mover, redimensionar e rotacionar como qualquer enfeite.</p>';
+  // nunca vem marcado: sem escolher, o ícone (que pode ser a logo de um cliente) fica só nesta capa
+  if (currentUser && currentUser.role === 'vendedora') html += '<label class="switch" style="margin-top:8px"><input type="checkbox" id="icone-na-biblioteca"> Guardar também na biblioteca da equipe</label>' +
+    '<p class="hint-label" style="margin-top:4px">Marque antes de importar se todo mundo da equipe pode usar. Sem marcar, o ícone fica só nesta capa.</p>';
   html += '</div>';
   panel.innerHTML = html;
 
@@ -3933,15 +3936,17 @@ function renderEnfeitesPanel(){
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
+    const caixa = document.getElementById('icone-na-biblioteca'), guardar = !!(caixa && caixa.checked);
+    if (caixa) caixa.checked = false;   // vale para este arquivo; o próximo pergunta de novo
     try {
       const r = await prepareIconFile(file);
       const label = file.name.replace(/\.[^.]+$/, '');
       addIconLayer(r.src, r.w, r.h, label);
-      shareImportedIcon(r.src, label);
+      if (guardar) shareImportedIcon(r.src, label);
     } catch (err) { showToast(err.message, 'error'); }
   });
 }
-// Ícone que a vendedora importa fica guardado na biblioteca da equipe ("Enviados pela equipe") pra todo
+// Ícone que a vendedora importa e escolhe compartilhar fica na biblioteca da equipe ("Enviados pela equipe") pra todo
 // mundo usar depois. Roda em segundo plano: se falhar, o ícone continua na capa dela e só avisa.
 async function shareImportedIcon(src, label){
   if (!currentUser || currentUser.role !== 'vendedora') return;
